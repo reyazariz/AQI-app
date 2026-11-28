@@ -94,27 +94,27 @@ export function IndoorAirDoctor({ env }: IndoorAirDoctorProps) {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl bg-[#0b1220] border border-white/[0.08] p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div className="liquid-glass rounded-2xl p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
-            <div className="flex items-center gap-2 text-emerald-300 text-xs font-semibold uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-[#17365D] text-xs font-semibold uppercase tracking-wider">
               <Home className="w-4 h-4" />
               AI Indoor Air Doctor
             </div>
-            <h1 className="mt-1 text-xl font-semibold text-white">
+            <h1 className="mt-1 text-xl font-semibold text-[#102A43]">
               Room-Wise Indoor Environmental Diagnostics
             </h1>
           </div>
 
-          <div className="flex flex-wrap gap-1.5 bg-[#060b14] p-1 rounded-xl border border-white/[0.08]">
+          <div className="flex flex-wrap gap-1 bg-[#EDF2F7] p-1 rounded-xl border border-[#D9E8F5]">
             {ROOM_TABS.map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => handleRoomTab(tab)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                   roomInput.roomType === tab.id
-                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-white text-[#102A43] border border-[#D9E8F5] shadow-xs"
+                    : "text-[#64748B] hover:text-[#102A43]"
                 }`}
               >
                 {tab.label}
@@ -128,7 +128,7 @@ export function IndoorAirDoctor({ env }: IndoorAirDoctorProps) {
           <form onSubmit={handleAnalyze} className="lg:col-span-5 space-y-4">
             <div className="grid grid-cols-3 gap-3">
               <label className="space-y-1 text-xs">
-                <span className="text-slate-400">Length (m)</span>
+                <span className="font-medium text-[#102A43]">Length (m)</span>
                 <input
                   type="number"
                   step="0.1"
@@ -138,11 +138,11 @@ export function IndoorAirDoctor({ env }: IndoorAirDoctorProps) {
                   onChange={(e) =>
                     setRoomInput({ ...roomInput, lengthM: Number(e.target.value) || 3 })
                   }
-                  className="w-full rounded-xl bg-[#060b14] border border-white/10 px-3 py-2 text-sm text-white"
+                  className="w-full rounded-xl liquid-input px-3 py-2 text-sm"
                 />
               </label>
               <label className="space-y-1 text-xs">
-                <span className="text-slate-400">Width (m)</span>
+                <span className="font-medium text-[#102A43]">Width (m)</span>
                 <input
                   type="number"
                   step="0.1"
@@ -152,11 +152,11 @@ export function IndoorAirDoctor({ env }: IndoorAirDoctorProps) {
                   onChange={(e) =>
                     setRoomInput({ ...roomInput, widthM: Number(e.target.value) || 3 })
                   }
-                  className="w-full rounded-xl bg-[#060b14] border border-white/10 px-3 py-2 text-sm text-white"
+                  className="w-full rounded-xl liquid-input px-3 py-2 text-sm"
                 />
               </label>
               <label className="space-y-1 text-xs">
-                <span className="text-slate-400">Height (m)</span>
+                <span className="font-medium text-[#102A43]">Height (m)</span>
                 <input
                   type="number"
                   step="0.1"
@@ -166,14 +166,14 @@ export function IndoorAirDoctor({ env }: IndoorAirDoctorProps) {
                   onChange={(e) =>
                     setRoomInput({ ...roomInput, heightM: Number(e.target.value) || 2.8 })
                   }
-                  className="w-full rounded-xl bg-[#060b14] border border-white/10 px-3 py-2 text-sm text-white"
+                  className="w-full rounded-xl liquid-input px-3 py-2 text-sm"
                 />
               </label>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <label className="space-y-1 text-xs">
-                <span className="text-slate-400">Occupants</span>
+                <span className="font-medium text-[#102A43]">Occupants</span>
                 <input
                   type="number"
                   min={1}
@@ -185,11 +185,11 @@ export function IndoorAirDoctor({ env }: IndoorAirDoctorProps) {
                       occupants: Number(e.target.value) || 1,
                     })
                   }
-                  className="w-full rounded-xl bg-[#060b14] border border-white/10 px-3 py-2 text-sm text-white"
+                  className="w-full rounded-xl liquid-input px-3 py-2 text-sm"
                 />
               </label>
               <label className="space-y-1 text-xs">
-                <span className="text-slate-400">Ventilation</span>
+                <span className="font-medium text-[#102A43]">Ventilation</span>
                 <select
                   value={roomInput.ventilation}
                   onChange={(e) =>
@@ -198,7 +198,7 @@ export function IndoorAirDoctor({ env }: IndoorAirDoctorProps) {
                       ventilation: e.target.value as RoomInput["ventilation"],
                     })
                   }
-                  className="w-full rounded-xl bg-[#060b14] border border-white/10 px-3 py-2 text-sm text-white"
+                  className="w-full rounded-xl liquid-input px-3 py-2 text-sm"
                 >
                   <option value="closed_windows">Closed Windows</option>
                   <option value="single_window">Single Window</option>
@@ -208,24 +208,24 @@ export function IndoorAirDoctor({ env }: IndoorAirDoctorProps) {
               </label>
             </div>
 
-            <label className="flex items-center gap-2 text-sm text-slate-200 cursor-pointer">
+            <label className="flex items-center gap-2 text-sm text-[#102A43] cursor-pointer">
               <input
                 type="checkbox"
                 checked={roomInput.hasPurifier}
                 onChange={(e) =>
                   setRoomInput({ ...roomInput, hasPurifier: e.target.checked })
                 }
-                className="rounded accent-emerald-500"
+                className="rounded accent-[#17365D]"
               />
               Room has an Air Purifier
             </label>
 
             {/* Photo Upload */}
-            <div className="rounded-xl bg-[#060b14] border border-dashed border-white/15 p-4">
-              <label className="flex items-center justify-between cursor-pointer text-xs text-slate-300">
+            <div className="rounded-xl bg-[#EDF2F7]/65 border border-dashed border-[#9CCBEE] p-4">
+              <label className="flex items-center justify-between cursor-pointer text-xs text-[#102A43] gap-2">
                 <span className="flex items-center gap-2">
-                  <Camera className="w-4 h-4 text-cyan-400" />
-                  Upload room photograph (optional visual dust-trap check)
+                  <Camera className="w-4 h-4 text-[#17365D] shrink-0" />
+                  Upload room photograph (optional dust-trap check)
                 </span>
                 <input
                   type="file"
@@ -233,7 +233,7 @@ export function IndoorAirDoctor({ env }: IndoorAirDoctorProps) {
                   onChange={handlePhotoUpload}
                   className="hidden"
                 />
-                <span className="px-2.5 py-1 rounded-lg bg-white/[0.06] text-slate-200">
+                <span className="px-2.5 py-1 rounded-lg liquid-btn-secondary font-medium shrink-0">
                   Choose File
                 </span>
               </label>
@@ -241,13 +241,13 @@ export function IndoorAirDoctor({ env }: IndoorAirDoctorProps) {
                 <img
                   src={roomInput.photoDataUrl}
                   alt="Uploaded room preview"
-                  className="mt-3 h-28 w-full object-cover rounded-lg border border-white/10"
+                  className="mt-3 h-28 w-full object-cover rounded-lg border border-[#D9E8F5]"
                 />
               )}
             </div>
 
             <label className="block space-y-1 text-xs">
-              <span className="text-slate-400">
+              <span className="font-medium text-[#102A43]">
                 Ask Indoor Air Doctor a question
               </span>
               <input
@@ -257,14 +257,14 @@ export function IndoorAirDoctor({ env }: IndoorAirDoctorProps) {
                   setRoomInput({ ...roomInput, question: e.target.value })
                 }
                 placeholder="e.g., Should I open my bedroom window tonight?"
-                className="w-full rounded-xl bg-[#060b14] border border-white/10 px-3 py-2 text-sm text-white"
+                className="w-full rounded-xl liquid-input px-3 py-2 text-sm"
               />
             </label>
 
             <button
               type="submit"
               disabled={analyzing}
-              className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition-colors flex items-center justify-center gap-2"
+              className="w-full py-2.5 rounded-xl liquid-btn-primary font-semibold text-sm flex items-center justify-center gap-2"
             >
               <Sparkles className="w-4 h-4" />
               {analyzing ? "Analyzing Room..." : "Run Indoor Air Diagnostic"}
@@ -273,66 +273,66 @@ export function IndoorAirDoctor({ env }: IndoorAirDoctorProps) {
 
           {/* Diagnostic Output */}
           <div className="lg:col-span-7 space-y-4">
-            <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-xl bg-[#060b14] border border-white/[0.07] p-4">
-                <div className="text-xs text-slate-400">Room Area</div>
-                <div className="mt-1 text-lg font-mono font-semibold text-white">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="rounded-xl arctic-surface p-4">
+                <div className="text-xs text-[#64748B]">Room Area</div>
+                <div className="mt-1 text-lg font-mono font-semibold text-[#102A43]">
                   {result.areaSqFt} sq ft
                 </div>
               </div>
-              <div className="rounded-xl bg-[#060b14] border border-white/[0.07] p-4">
-                <div className="text-xs text-slate-400">Room Volume</div>
-                <div className="mt-1 text-lg font-mono font-semibold text-white">
+              <div className="rounded-xl arctic-surface p-4">
+                <div className="text-xs text-[#64748B]">Room Volume</div>
+                <div className="mt-1 text-lg font-mono font-semibold text-[#102A43]">
                   {result.roomVolumeM3} m³
                 </div>
               </div>
-              <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 p-4">
-                <div className="text-xs text-emerald-300">Recommended CADR</div>
-                <div className="mt-1 text-lg font-mono font-semibold text-emerald-200">
+              <div className="rounded-xl bg-[#DCEEFF]/70 border border-[#9CCBEE]/60 p-4">
+                <div className="text-xs font-medium text-[#17365D]">Recommended CADR</div>
+                <div className="mt-1 text-lg font-mono font-semibold text-[#102A43]">
                   {result.recommendedCadrM3h} m³/h
                 </div>
               </div>
             </div>
 
             {result.answer && (
-              <div className="rounded-xl bg-cyan-500/10 border border-cyan-500/25 p-4 text-sm text-cyan-100">
-                <div className="text-xs font-semibold uppercase tracking-wider text-cyan-300 mb-1">
-                  Answer to your question
+              <div className="rounded-xl bg-[#DCEEFF]/60 border border-[#9CCBEE]/60 p-4 text-sm text-[#102A43]">
+                <div className="text-xs font-semibold uppercase tracking-wider text-[#17365D] mb-1">
+                  Generated Guidance
                 </div>
                 {result.answer}
               </div>
             )}
 
-            <div className="rounded-xl bg-[#060b14]/80 border border-white/[0.07] p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-200">
-                <Wind className="w-4 h-4 text-cyan-400" />
-                Ventilation & Humidity Guidance
+            <div className="rounded-xl arctic-surface p-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#102A43]">
+                <Wind className="w-4 h-4 text-[#17365D]" />
+                Ventilation &amp; Humidity Guidance
               </div>
-              <p className="text-xs text-slate-300 leading-relaxed">
+              <p className="text-xs text-[#102A43] leading-relaxed">
                 {result.ventilationGuidance}
               </p>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-[#64748B] leading-relaxed">
                 {result.humidityGuidance}
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="rounded-xl bg-[#060b14]/80 border border-white/[0.07] p-4">
-                <div className="text-xs font-semibold text-slate-200 mb-2">
+              <div className="rounded-xl arctic-surface p-4">
+                <div className="text-xs font-semibold text-[#102A43] mb-2">
                   Potential Indoor Sources
                 </div>
-                <ul className="space-y-1.5 text-xs text-slate-400 list-disc list-inside">
+                <ul className="space-y-1.5 text-xs text-[#64748B] list-disc list-inside">
                   {result.potentialSources.map((s, idx) => (
                     <li key={idx}>{s}</li>
                   ))}
                 </ul>
               </div>
 
-              <div className="rounded-xl bg-[#060b14]/80 border border-white/[0.07] p-4">
-                <div className="text-xs font-semibold text-slate-200 mb-2">
+              <div className="rounded-xl arctic-surface p-4">
+                <div className="text-xs font-semibold text-[#102A43] mb-2">
                   Visual Observations (Non-Sensor)
                 </div>
-                <ul className="space-y-1.5 text-xs text-slate-400 list-disc list-inside">
+                <ul className="space-y-1.5 text-xs text-[#64748B] list-disc list-inside">
                   {result.visualObservations.map((v, idx) => (
                     <li key={idx}>{v}</li>
                   ))}
@@ -340,19 +340,19 @@ export function IndoorAirDoctor({ env }: IndoorAirDoctorProps) {
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#060b14]/80 border border-white/[0.07] p-4">
-              <div className="flex items-center gap-2 text-xs font-semibold text-slate-200 mb-2.5">
-                <CheckSquare className="w-4 h-4 text-emerald-400" />
+            <div className="rounded-xl arctic-surface p-4">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#102A43] mb-2.5">
+                <CheckSquare className="w-4 h-4 text-emerald-600" />
                 Personalized Improvement Checklist
               </div>
               <div className="space-y-2">
                 {result.checklist.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between gap-3 text-xs bg-white/[0.02] border border-white/[0.05] rounded-lg px-3 py-2"
+                    className="flex items-center justify-between gap-3 text-xs bg-[#EDF2F7]/65 border border-[#D9E8F5] rounded-lg px-3 py-2"
                   >
-                    <span className="text-slate-200">{item.task}</span>
-                    <span className="px-2 py-0.5 rounded bg-white/[0.06] text-slate-300 shrink-0">
+                    <span className="text-[#102A43]">{item.task}</span>
+                    <span className="px-2 py-0.5 rounded bg-white border border-[#D9E8F5] text-[#17365D] font-medium shrink-0">
                       {item.priority}
                     </span>
                   </div>
@@ -360,8 +360,8 @@ export function IndoorAirDoctor({ env }: IndoorAirDoctorProps) {
               </div>
             </div>
 
-            <div className="flex items-start gap-2 rounded-xl bg-amber-500/10 border border-amber-500/20 p-3 text-xs text-amber-200">
-              <Info className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+              <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
               <span>{result.disclaimer}</span>
             </div>
           </div>

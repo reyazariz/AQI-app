@@ -14,50 +14,61 @@ export function getAQIColorToken(aqi: number): {
   badgeText: string;
   badgeBorder: string;
   accentHex: string;
+  dotColor: string;
   glowClass: string;
 } {
   if (aqi <= 50) {
+    // Good — Green
     return {
-      badgeBg: "bg-emerald-500/15",
-      badgeText: "text-emerald-300",
-      badgeBorder: "border-emerald-500/30",
-      accentHex: "#10b981",
-      glowClass: "shadow-[0_0_24px_-6px_rgba(16,185,129,0.4)]",
+      badgeBg: "bg-emerald-50",
+      badgeText: "text-emerald-800",
+      badgeBorder: "border-emerald-200",
+      accentHex: "#16A34A",
+      dotColor: "bg-emerald-500",
+      glowClass: "",
     };
   }
   if (aqi <= 100) {
+    // Moderate — Yellow / Amber (high contrast for light theme)
     return {
-      badgeBg: "bg-amber-400/15",
-      badgeText: "text-amber-300",
-      badgeBorder: "border-amber-400/30",
-      accentHex: "#fbbf24",
-      glowClass: "shadow-[0_0_24px_-6px_rgba(251,191,36,0.35)]",
+      badgeBg: "bg-amber-50",
+      badgeText: "text-amber-800",
+      badgeBorder: "border-amber-200",
+      accentHex: "#D97706",
+      dotColor: "bg-amber-500",
+      glowClass: "",
     };
   }
   if (aqi <= 150) {
+    // Unhealthy for Sensitive Groups / Poor — Orange
     return {
-      badgeBg: "bg-orange-500/15",
-      badgeText: "text-orange-300",
-      badgeBorder: "border-orange-500/30",
-      accentHex: "#f97316",
-      glowClass: "shadow-[0_0_24px_-6px_rgba(249,115,22,0.35)]",
+      badgeBg: "bg-orange-50",
+      badgeText: "text-orange-800",
+      badgeBorder: "border-orange-200",
+      accentHex: "#EA580C",
+      dotColor: "bg-orange-500",
+      glowClass: "",
     };
   }
   if (aqi <= 200) {
+    // Unhealthy / Very Poor — Red
     return {
-      badgeBg: "bg-rose-500/15",
-      badgeText: "text-rose-300",
-      badgeBorder: "border-rose-500/30",
-      accentHex: "#f43f5e",
-      glowClass: "shadow-[0_0_24px_-6px_rgba(244,63,94,0.35)]",
+      badgeBg: "bg-red-50",
+      badgeText: "text-red-800",
+      badgeBorder: "border-red-200",
+      accentHex: "#DC2626",
+      dotColor: "bg-red-500",
+      glowClass: "",
     };
   }
+  // Very Unhealthy / Severe — Purple
   return {
-    badgeBg: "bg-purple-500/15",
-    badgeText: "text-purple-300",
-    badgeBorder: "border-purple-500/30",
-    accentHex: "#a855f7",
-    glowClass: "shadow-[0_0_24px_-6px_rgba(168,85,247,0.4)]",
+    badgeBg: "bg-purple-50",
+    badgeText: "text-purple-800",
+    badgeBorder: "border-purple-200",
+    accentHex: "#9333EA",
+    dotColor: "bg-purple-600",
+    glowClass: "",
   };
 }
 

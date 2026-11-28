@@ -14,7 +14,7 @@ const LeafletExposureCanvas = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="w-full h-[380px] rounded-2xl bg-[#060b14] border border-white/[0.08] flex items-center justify-center text-xs text-slate-400">
+      <div className="w-full h-[380px] rounded-2xl bg-[#EDF2F7] border border-[#D9E8F5] flex items-center justify-center text-xs text-[#64748B]">
         Loading live OpenStreetMap tiles...
       </div>
     ),
@@ -32,7 +32,8 @@ export function ExposureMap({ env }: ExposureMapProps) {
   const lng = env?.longitude ?? 77.209;
   const isDemo = env?.current.isDemoData ?? true;
 
-  const [origin, setOrigin] = useState(locationName);
+  const [customOrigin, setCustomOrigin] = useState<string | null>(null);
+  const origin = customOrigin ?? locationName;
   const [destination, setDestination] = useState("City Center");
   const [mode, setMode] = useState<"walk_cycle" | "transit" | "car">("transit");
   const [comparison, setComparison] = useState<RouteComparisonResult | null>(
@@ -73,8 +74,32 @@ export function ExposureMap({ env }: ExposureMapProps) {
   };
 
   useEffect(() => {
-    setOrigin(locationName);
-    runCompare(locationName, destination, mode);
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/exposure", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            origin: locationName,
+            destination,
+            baseAqi,
+            mode,
+            centerLat: lat,
+            centerLng: lng,
+          }),
+        });
+        if (active && res.ok) {
+          setComparison(await res.json());
+        }
+      } catch {
+        // ignore background refresh error
+      }
+    }, 0);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [locationName, lat, lng]);
 
@@ -85,18 +110,18 @@ export function ExposureMap({ env }: ExposureMapProps) {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl bg-[#0b1220] border border-white/[0.08] p-6">
+      <div className="liquid-glass rounded-2xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
-            <div className="flex items-center gap-2 text-cyan-300 text-xs font-semibold uppercase tracking-wider">
+            <div className="flex items-center gap-2 text-[#17365D] text-xs font-semibold uppercase tracking-wider">
               <Compass className="w-4 h-4" />
               Personal Pollution Exposure Map
             </div>
-            <h1 className="mt-1 text-xl font-semibold text-white">
-              {locationName} — Live Map, Stations & Real Route Exposure
+            <h1 className="mt-1 text-xl font-semibold text-[#102A43]">
+              {locationName} — Live Map, Stations &amp; Real Route Exposure
             </h1>
           </div>
-          <span className="text-xs px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-200">
+          <span className="text-xs font-medium px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800">
             OpenStreetMap + OSRM • No route is pollution-free
           </span>
         </div>
@@ -109,23 +134,23 @@ export function ExposureMap({ env }: ExposureMapProps) {
           <input
             type="text"
             value={origin}
-            onChange={(e) => setOrigin(e.target.value)}
+            onChange={(e) => setCustomOrigin(e.target.value)}
             placeholder="Starting location (e.g., Connaught Place)"
-            className="md:col-span-4 rounded-xl bg-[#060b14] border border-white/10 px-3.5 py-2.5 text-sm text-white"
+            className="md:col-span-4 rounded-xl liquid-input px-3.5 py-2.5 text-sm"
           />
           <input
             type="text"
             value={destination}
             onChange={(e) => setDestination(e.target.value)}
             placeholder="Destination (e.g., India Gate)"
-            className="md:col-span-4 rounded-xl bg-[#060b14] border border-white/10 px-3.5 py-2.5 text-sm text-white"
+            className="md:col-span-4 rounded-xl liquid-input px-3.5 py-2.5 text-sm"
           />
           <select
             value={mode}
             onChange={(e) =>
               setMode(e.target.value as "walk_cycle" | "transit" | "car")
             }
-            className="md:col-span-2 rounded-xl bg-[#060b14] border border-white/10 px-3 py-2.5 text-sm text-white"
+            className="md:col-span-2 rounded-xl liquid-input px-3 py-2.5 text-sm"
           >
             <option value="transit">Public Transit</option>
             <option value="walk_cycle">Walk / Cycle</option>
@@ -134,16 +159,16 @@ export function ExposureMap({ env }: ExposureMapProps) {
           <button
             type="submit"
             disabled={loadingRoute}
-            className="md:col-span-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm px-4 py-2.5 transition-colors flex items-center justify-center gap-1.5"
+            className="md:col-span-2 rounded-xl liquid-btn-primary font-semibold text-sm px-4 py-2.5 flex items-center justify-center gap-1.5"
           >
             <Navigation className="w-4 h-4" />
             {loadingRoute ? "Routing..." : "Compare"}
           </button>
         </form>
 
-        {/* Real Leaflet Map + Route Cards */}
+        {/* Map + Route Cards */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 relative rounded-2xl bg-[#060b14] border border-white/[0.08] overflow-hidden min-h-[380px]">
+          <div className="lg:col-span-7 relative rounded-2xl bg-[#EDF2F7] border border-[#D9E8F5] overflow-hidden min-h-[380px] shadow-xs">
             <LeafletExposureCanvas
               centerLat={lat}
               centerLng={lng}
@@ -161,49 +186,49 @@ export function ExposureMap({ env }: ExposureMapProps) {
                   key={route.id}
                   className={`rounded-2xl p-5 border ${
                     isAlt
-                      ? "bg-emerald-950/20 border-emerald-500/35"
-                      : "bg-[#060b14]/80 border-white/[0.08]"
+                      ? "bg-emerald-50/75 border-emerald-200"
+                      : "arctic-surface"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-white">
+                    <h3 className="text-sm font-semibold text-[#102A43]">
                       {route.name}
                     </h3>
                     <span
-                      className={`text-[11px] px-2.5 py-0.5 rounded-full border font-medium ${
+                      className={`text-[11px] px-2.5 py-0.5 rounded-full border font-semibold ${
                         isAlt
-                          ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                          : "bg-orange-500/15 text-orange-300 border-orange-500/30"
+                          ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                          : "bg-orange-50 text-orange-800 border-orange-200"
                       }`}
                     >
                       {route.exposureLabel}
                     </span>
                   </div>
 
-                  <p className="mt-1 text-xs text-slate-400">{route.summary}</p>
+                  <p className="mt-1 text-xs text-[#64748B]">{route.summary}</p>
 
                   <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-                    <div className="rounded-xl bg-white/[0.03] p-2.5">
-                      <div className="text-slate-400">Distance</div>
-                      <div className="font-mono font-semibold text-slate-100 mt-0.5">
+                    <div className="rounded-xl bg-[#EDF2F7]/80 border border-[#D9E8F5] p-2.5">
+                      <div className="text-[#64748B]">Distance</div>
+                      <div className="font-mono font-semibold text-[#102A43] mt-0.5">
                         {route.distanceKm} km
                       </div>
                     </div>
-                    <div className="rounded-xl bg-white/[0.03] p-2.5">
-                      <div className="text-slate-400">Est. Time</div>
-                      <div className="font-mono font-semibold text-slate-100 mt-0.5">
+                    <div className="rounded-xl bg-[#EDF2F7]/80 border border-[#D9E8F5] p-2.5">
+                      <div className="text-[#64748B]">Est. Time</div>
+                      <div className="font-mono font-semibold text-[#102A43] mt-0.5">
                         {route.estimatedMinutes} min
                       </div>
                     </div>
-                    <div className="rounded-xl bg-white/[0.03] p-2.5">
-                      <div className="text-slate-400">Rel. Exposure</div>
-                      <div className="font-mono font-semibold text-slate-100 mt-0.5">
+                    <div className="rounded-xl bg-[#EDF2F7]/80 border border-[#D9E8F5] p-2.5">
+                      <div className="text-[#64748B]">Rel. Exposure</div>
+                      <div className="font-mono font-semibold text-[#102A43] mt-0.5">
                         {route.relativeExposureIndex} idx
                       </div>
                     </div>
                   </div>
 
-                  <ul className="mt-3 space-y-1 text-[11px] text-slate-400 list-disc list-inside">
+                  <ul className="mt-3 space-y-1 text-[11px] text-[#64748B] list-disc list-inside">
                     {route.assumptions.map((a, i) => (
                       <li key={i}>{a}</li>
                     ))}
@@ -213,7 +238,7 @@ export function ExposureMap({ env }: ExposureMapProps) {
             })}
 
             {comparison && (
-              <div className="rounded-xl bg-amber-500/10 border border-amber-500/20 p-3 text-xs text-amber-200">
+              <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
                 {comparison.disclaimer}
               </div>
             )}

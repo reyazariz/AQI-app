@@ -17,8 +17,7 @@ import {
   ShieldAlert,
   Sliders,
   Sparkles,
-  Sun,
-  Moon,
+  User,
   Users,
   WifiOff,
   X,
@@ -43,22 +42,84 @@ interface AerisShellProps {
   children: React.ReactNode;
 }
 
-export const NAV_ITEMS: {
-  id: NavTabId;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  badge?: string;
-}[] = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "twin", label: "AI Clean Air Twin", icon: Sparkles, badge: "Core" },
-  { id: "map", label: "Exposure Map", icon: Compass },
-  { id: "indoor", label: "Indoor Air Doctor", icon: Home },
-  { id: "simulator", label: "What-If Simulator", icon: Sliders },
-  { id: "community", label: "Community", icon: Users },
-  { id: "family", label: "Family Dashboard", icon: HeartHandshake },
-  { id: "insights", label: "Insights & Reports", icon: BarChart3 },
-  { id: "settings", label: "Settings", icon: Settings },
+interface NavGroup {
+  group: string;
+  items: {
+    id: NavTabId;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: string;
+  }[];
+}
+
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    group: "Intelligence",
+    items: [
+      { id: "overview", label: "Overview", icon: LayoutDashboard },
+      { id: "twin", label: "AI Clean Air Twin", icon: Sparkles, badge: "Core" },
+      { id: "map", label: "Exposure Map", icon: Compass },
+    ],
+  },
+  {
+    group: "Diagnostics & Modeling",
+    items: [
+      { id: "indoor", label: "Indoor Air Doctor", icon: Home },
+      { id: "simulator", label: "What-If Simulator", icon: Sliders },
+      { id: "insights", label: "Insights & Reports", icon: BarChart3 },
+    ],
+  },
+  {
+    group: "Household & Community",
+    items: [
+      { id: "family", label: "Family Dashboard", icon: HeartHandshake },
+      { id: "community", label: "Community", icon: Users },
+    ],
+  },
+  {
+    group: "System",
+    items: [{ id: "settings", label: "Settings", icon: Settings }],
+  },
 ];
+
+const PAGE_META: Record<NavTabId, { title: string; subtitle: string }> = {
+  overview: {
+    title: "Live Environmental Overview",
+    subtitle: "Real-time air quality telemetry, pollutant breakdown, and tailored daily guidance",
+  },
+  twin: {
+    title: "AI Clean Air Twin",
+    subtitle: "Adaptive morning-to-night household schedule calibrated to local conditions",
+  },
+  map: {
+    title: "Personal Exposure Map",
+    subtitle: "Regional monitoring stations and OSRM route exposure comparison",
+  },
+  indoor: {
+    title: "Indoor Air Doctor",
+    subtitle: "Room-level CADR sizing, ventilation advice, and pollutant source diagnostics",
+  },
+  simulator: {
+    title: "What-If Emissions Simulator",
+    subtitle: "Model household and neighbourhood clean-air scenario outcomes",
+  },
+  community: {
+    title: "Community Clean Air Network",
+    subtitle: "Moderated local reports, neighbourhood challenges, and participation leaderboard",
+  },
+  family: {
+    title: "Family Sustainability Tracker",
+    subtitle: "Household clean-air score, member roles, and verified action log",
+  },
+  insights: {
+    title: "Analytics & Reports",
+    subtitle: "Historical trends, category breakdowns, and exportable audit summaries",
+  },
+  settings: {
+    title: "Platform Settings",
+    subtitle: "AI assistant API connections, data sources, and offline controls",
+  },
+};
 
 export function AerisShell({
   activeTab,
@@ -85,6 +146,7 @@ export function AerisShell({
 
   const aqi = env?.current.aqi ?? 0;
   const aqiToken = getAQIColorToken(aqi);
+  const pageMeta = PAGE_META[activeTab];
 
   const handleSearchCity = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,71 +166,101 @@ export function AerisShell({
   };
 
   const renderNavList = (onSelect?: () => void) => (
-    <nav className="flex-1 space-y-1 px-3 py-4 overflow-y-auto">
-      {NAV_ITEMS.map((item) => {
-        const Icon = item.icon;
-        const isActive = activeTab === item.id;
-        return (
-          <button
-            key={item.id}
-            onClick={() => {
-              onTabChange(item.id);
-              onSelect?.();
-            }}
-            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
-              isActive
-                ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 shadow-[0_0_20px_-8px_rgba(16,185,129,0.5)]"
-                : "text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] border border-transparent"
-            }`}
-          >
-            <span className="flex items-center gap-3">
-              <Icon
-                className={`w-4 h-4 ${
-                  isActive ? "text-emerald-400" : "text-slate-400"
+    <nav className="flex-1 space-y-5 px-3.5 py-4 overflow-y-auto" aria-label="Primary Navigation">
+      {NAV_GROUPS.map((group) => (
+        <div key={group.group} className="space-y-1">
+          <div className="px-3 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]/80">
+            {group.group}
+          </div>
+          {group.items.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => {
+                  onTabChange(item.id);
+                  onSelect?.();
+                }}
+                aria-current={isActive ? "page" : undefined}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${
+                  isActive
+                    ? "bg-[#DCEEFF] text-[#102A43] border border-[#9CCBEE] shadow-xs"
+                    : "text-[#64748B] hover:text-[#17365D] hover:bg-[#EDF2F7]/70 border border-transparent"
                 }`}
-              />
-              <span>{item.label}</span>
-            </span>
-            {item.badge && (
-              <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/25">
-                {item.badge}
-              </span>
-            )}
-          </button>
-        );
-      })}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Icon
+                    className={`w-4 h-4 ${
+                      isActive ? "text-[#17365D]" : "text-[#64748B]"
+                    }`}
+                  />
+                  <span>{item.label}</span>
+                </span>
+                {item.badge && (
+                  <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-white text-[#17365D] border border-[#D9E8F5]">
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      ))}
     </nav>
   );
 
   return (
-    <div className="min-h-screen flex bg-[#060b14] text-slate-100">
+    <div className="min-h-screen flex bg-[#F8FAFD] text-[#102A43]">
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-[#080f1c]/95 border-r border-white/[0.07] backdrop-blur-xl z-30">
-        <div className="px-5 py-5 border-b border-white/[0.07] flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/30 to-cyan-500/20 border border-emerald-400/30 flex items-center justify-center">
-            <Activity className="w-5 h-5 text-emerald-400" />
+      <aside className="no-print hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 liquid-glass-nav border-r border-[#D9E8F5] z-30">
+        <div className="px-5 py-5 border-b border-[#D9E8F5] flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-[#DCEEFF] border border-[#9CCBEE] flex items-center justify-center shadow-xs">
+            <Activity className="w-5 h-5 text-[#17365D]" />
           </div>
           <div>
-            <div className="font-semibold tracking-tight text-slate-100 flex items-center gap-1.5">
-              IRIS <span className="text-emerald-400">AI</span>
+            <div className="font-semibold tracking-tight text-[#102A43] flex items-center gap-1.5">
+              IRIS <span className="text-[#17365D] font-medium">Intelligence</span>
             </div>
-            <p className="text-[11px] text-slate-400">Clean Air Intelligence</p>
+            <p className="text-[11px] text-[#64748B]">Clean Air Platform</p>
           </div>
         </div>
 
         {renderNavList()}
 
-        <div className="p-4 border-t border-white/[0.07] space-y-2.5">
+        {/* Profile & Assistant Footer */}
+        <div className="p-3.5 border-t border-[#D9E8F5] space-y-2.5 bg-[#EDF2F7]/50">
           <button
             onClick={onOpenAssistant}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500/20 to-cyan-500/20 hover:from-emerald-500/30 hover:to-cyan-500/30 border border-emerald-500/30 text-emerald-200 text-sm font-medium transition-all"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl liquid-btn-primary text-sm font-medium"
           >
-            <Bot className="w-4 h-4 text-emerald-300" />
+            <Bot className="w-4 h-4" />
             Ask IRIS Assistant
           </button>
-          <p className="text-[11px] text-slate-500 text-center">
-            Make every breath count.
-          </p>
+
+          <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-white/85 border border-[#D9E8F5] shadow-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-[#DCEEFF] flex items-center justify-center shrink-0">
+                <User className="w-3.5 h-3.5 text-[#17365D]" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[#102A43] truncate">
+                  Household Twin
+                </div>
+                <div className="text-[10px] text-[#64748B] truncate">
+                  {selectedLocation.name}
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={() => onTabChange("settings")}
+              className="p-1.5 rounded-lg text-[#64748B] hover:text-[#102A43] hover:bg-[#DCEEFF]/40 transition-colors"
+              aria-label="Open Settings"
+              title="Settings"
+            >
+              <Settings className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -176,20 +268,23 @@ export function AerisShell({
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            className="fixed inset-0 bg-[#102A43]/30 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative w-72 max-w-[85vw] bg-[#080f1c] border-r border-white/10 flex flex-col h-full z-10">
-            <div className="px-5 py-4 border-b border-white/[0.07] flex items-center justify-between">
+          <aside className="relative w-72 max-w-[85vw] liquid-glass-floating border-r border-[#D9E8F5] flex flex-col h-full z-10">
+            <div className="px-5 py-4 border-b border-[#D9E8F5] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <Activity className="w-5 h-5 text-emerald-400" />
-                <span className="font-semibold text-slate-100">
-                  IRIS <span className="text-emerald-400">AI</span>
+                <div className="w-8 h-8 rounded-lg bg-[#DCEEFF] flex items-center justify-center">
+                  <Activity className="w-4 h-4 text-[#17365D]" />
+                </div>
+                <span className="font-semibold text-[#102A43]">
+                  IRIS <span className="text-[#17365D] font-medium">Intelligence</span>
                 </span>
               </div>
               <button
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white"
+                className="p-1.5 rounded-lg text-[#64748B] hover:text-[#102A43] hover:bg-[#EDF2F7]"
+                aria-label="Close navigation"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -201,19 +296,31 @@ export function AerisShell({
 
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-        {/* Top Bar */}
-        <header className="no-print sticky top-0 z-20 bg-[#060b14]/85 backdrop-blur-xl border-b border-white/[0.07]">
+        {/* Contextual Top Header with Liquid Glass Nav */}
+        <header className="no-print sticky top-0 z-20 liquid-glass-nav border-b border-[#D9E8F5]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 flex-wrap">
+            {/* Left: Mobile toggle + Contextual Page Title */}
+            <div className="flex items-center gap-3 min-w-0">
               <button
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden p-2 rounded-lg bg-white/[0.04] border border-white/10 text-slate-300"
+                className="lg:hidden p-2 rounded-xl liquid-btn-secondary"
                 aria-label="Open navigation"
               >
                 <Menu className="w-5 h-5" />
               </button>
 
-              {/* Preset City Selector */}
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-semibold text-[#102A43] truncate">
+                  {pageMeta.title}
+                </h2>
+                <p className="hidden sm:block text-xs text-[#64748B] truncate">
+                  {pageMeta.subtitle}
+                </p>
+              </div>
+            </div>
+
+            {/* Right: Location & Status Controls */}
+            <div className="flex items-center gap-2 flex-wrap">
               <select
                 value={
                   PRESET_CITIES.some((c) => c.name === selectedLocation.name)
@@ -232,7 +339,7 @@ export function AerisShell({
                     });
                   }
                 }}
-                className="bg-[#0d1628] border border-white/10 rounded-xl px-3 py-1.5 text-sm text-slate-100 focus:outline-none focus:border-emerald-500/50"
+                className="liquid-input rounded-xl px-3 py-1.5 text-xs sm:text-sm font-medium shadow-xs"
                 aria-label="Select monitoring city"
               >
                 {!PRESET_CITIES.some(
@@ -247,96 +354,97 @@ export function AerisShell({
                 ))}
               </select>
 
-              {/* GPS Current Location Button */}
               <button
                 onClick={onUseCurrentLocation}
-                disabled={locatingGps || offlineMode}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-200 text-xs font-medium disabled:opacity-40 transition-colors"
-                title="Use your live GPS current location"
+                disabled={locatingGps}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium liquid-btn-secondary disabled:opacity-60 shadow-xs"
+                title="Detect my real current GPS location"
               >
                 <LocateFixed
-                  className={`w-3.5 h-3.5 ${locatingGps ? "animate-pulse" : ""}`}
+                  className={`w-3.5 h-3.5 text-[#17365D] ${locatingGps ? "animate-spin" : ""}`}
                 />
-                <span>{locatingGps ? "Locating..." : "Current Location"}</span>
+                <span className="hidden md:inline">
+                  {locatingGps ? "Locating..." : "Current Location"}
+                </span>
               </button>
 
-              {/* Search Any City Toggle */}
               <button
                 onClick={() => setSearchOpen((v) => !v)}
-                className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-300 transition-colors"
+                className="p-2 rounded-xl liquid-btn-secondary shadow-xs"
                 title="Search any city worldwide"
+                aria-label="Search city"
               >
-                <Search className="w-4 h-4" />
+                <Search className="w-4 h-4 text-[#17365D]" />
               </button>
 
               <button
                 onClick={onRefreshEnv}
-                disabled={loadingEnv || offlineMode}
-                className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-slate-300 disabled:opacity-40 transition-colors"
-                title="Refresh live environmental data"
+                disabled={loadingEnv}
+                className="p-2 rounded-xl liquid-btn-secondary disabled:opacity-50 shadow-xs"
+                title="Refresh environmental data"
+                aria-label="Refresh environmental data"
               >
                 <RefreshCw
-                  className={`w-4 h-4 ${loadingEnv ? "animate-spin text-emerald-400" : ""}`}
+                  className={`w-4 h-4 text-[#17365D] ${loadingEnv ? "animate-spin" : ""}`}
                 />
               </button>
-            </div>
 
-            <div className="flex items-center gap-2.5 flex-wrap">
               {env && (
                 <div
-                  className={`flex items-center gap-2 px-3 py-1 rounded-full border text-xs font-medium ${aqiToken.badgeBg} ${aqiToken.badgeText} ${aqiToken.badgeBorder}`}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold shadow-xs ${aqiToken.badgeBg} ${aqiToken.badgeText} ${aqiToken.badgeBorder}`}
                 >
                   <span
-                    className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: aqiToken.accentHex }}
+                    className={`w-2 h-2 rounded-full ${aqiToken.dotColor}`}
+                    aria-hidden="true"
                   />
                   <span>AQI {env.current.aqi}</span>
-                  <span className="hidden sm:inline opacity-80">
+                  <span className="hidden xl:inline font-medium opacity-85">
                     • {env.current.category}
                   </span>
                 </div>
               )}
 
               {env && !env.current.isDemoData && !offlineMode && (
-                <span className="text-[11px] px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/25">
-                  Live Data
+                <span className="hidden sm:inline-block text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  Live
                 </span>
               )}
 
               {env?.current.isDemoData && !offlineMode && (
-                <span className="text-[11px] px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/25">
+                <span className="hidden sm:inline-block text-[11px] font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
                   Demo Fallback
                 </span>
               )}
 
               <button
                 onClick={onToggleOffline}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border transition-colors shadow-xs ${
                   offlineMode
-                    ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
-                    : "bg-white/[0.04] text-slate-300 border-white/10 hover:bg-white/[0.08]"
+                    ? "bg-red-50 text-red-700 border-red-200"
+                    : "liquid-btn-secondary"
                 }`}
                 title="Simulate or manage Offline Emergency Mode"
+                aria-label="Toggle Offline Mode"
               >
                 <WifiOff className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">
-                  {offlineMode ? "Offline Active" : "Offline Mode"}
+                <span className="hidden xl:inline">
+                  {offlineMode ? "Offline Active" : "Offline"}
                 </span>
               </button>
 
               <button
                 onClick={onOpenAssistant}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition-all"
+                className="lg:hidden flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium liquid-btn-primary"
               >
                 <Bot className="w-3.5 h-3.5" />
-                <span>Q&A Guide</span>
+                <span>Assistant</span>
               </button>
             </div>
           </div>
 
           {/* Worldwide City Search Bar */}
           {searchOpen && (
-            <div className="border-t border-white/[0.07] bg-[#080f1c] px-4 sm:px-6 py-3">
+            <div className="border-t border-[#D9E8F5] bg-[#EDF2F7]/95 px-4 sm:px-6 py-3">
               <div className="max-w-7xl mx-auto space-y-2">
                 <form onSubmit={handleSearchCity} className="flex gap-2">
                   <input
@@ -344,12 +452,12 @@ export function AerisShell({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search any city or town worldwide (e.g., Tokyo, Lahore, Paris, Mumbai)..."
-                    className="flex-1 rounded-xl bg-[#060b14] border border-white/10 px-3.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500/50"
+                    className="flex-1 rounded-xl liquid-input px-3.5 py-2 text-sm"
                   />
                   <button
                     type="submit"
                     disabled={searching}
-                    className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs"
+                    className="px-4 py-2 rounded-xl liquid-btn-primary text-sm font-medium"
                   >
                     {searching ? "Searching..." : "Search"}
                   </button>
@@ -357,22 +465,22 @@ export function AerisShell({
 
                 {searchResults.length > 0 && (
                   <div className="flex flex-wrap gap-2">
-                    {searchResults.map((r, i) => (
+                    {searchResults.map((res, idx) => (
                       <button
-                        key={i}
+                        key={`${res.name}-${idx}`}
                         onClick={() => {
                           onSelectLocation({
-                            name: r.name,
-                            lat: r.latitude,
-                            lng: r.longitude,
+                            name: `${res.name}${res.country ? `, ${res.country}` : ""}`,
+                            lat: res.latitude,
+                            lng: res.longitude,
                           });
                           setSearchOpen(false);
                           setSearchResults([]);
-                          setSearchQuery("");
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-emerald-500/20 border border-white/10 text-xs text-slate-200 transition-colors"
+                        className="text-xs px-3 py-1.5 rounded-lg liquid-btn-secondary"
                       >
-                        {r.name} ({r.country})
+                        {res.name}
+                        {res.country ? `, ${res.country}` : ""}
                       </button>
                     ))}
                   </div>
@@ -383,10 +491,10 @@ export function AerisShell({
 
           {/* Offline Emergency Banner */}
           {offlineMode && (
-            <div className="bg-rose-950/60 border-t border-rose-500/30 px-4 sm:px-6 py-2">
-              <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-rose-200">
+            <div className="bg-red-50 border-t border-red-200 px-4 sm:px-6 py-2">
+              <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-red-800">
                 <div className="flex items-center gap-2">
-                  <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0" />
+                  <ShieldAlert className="w-4 h-4 text-red-600 shrink-0" />
                   <span>
                     <strong>Offline Emergency Mode:</strong> Showing cached
                     environmental readings (last synced{" "}
@@ -401,7 +509,7 @@ export function AerisShell({
                 </div>
                 <button
                   onClick={onToggleOffline}
-                  className="underline text-rose-100 hover:text-white font-medium"
+                  className="underline text-red-900 hover:text-red-700 font-semibold"
                 >
                   Reconnect & Sync
                 </button>

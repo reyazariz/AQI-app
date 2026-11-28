@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import type {
   CommunityChallenge,
   CommunityReport,
@@ -79,29 +79,32 @@ export default function IrisHomePage() {
 
   // Hydrate cached profile & API config on mount
   useEffect(() => {
-    try {
-      const savedProfile = localStorage.getItem(CACHE_KEY_PROFILE);
-      if (savedProfile) {
-        const parsed = JSON.parse(savedProfile) as HouseholdProfile;
-        setProfile(parsed);
-        setSelectedLocation({
-          name: parsed.locationName,
-          lat: parsed.latitude,
-          lng: parsed.longitude,
-        });
+    const timer = setTimeout(() => {
+      try {
+        const savedProfile = localStorage.getItem(CACHE_KEY_PROFILE);
+        if (savedProfile) {
+          const parsed = JSON.parse(savedProfile) as HouseholdProfile;
+          setProfile(parsed);
+          setSelectedLocation({
+            name: parsed.locationName,
+            lat: parsed.latitude,
+            lng: parsed.longitude,
+          });
+        }
+        const savedKey = localStorage.getItem(CACHE_KEY_API);
+        if (savedKey) setApiKey(savedKey);
+        const savedProvider = localStorage.getItem(CACHE_KEY_PROVIDER);
+        if (savedProvider === "openai" || savedProvider === "gemini") {
+          setApiProvider(savedProvider);
+        }
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          setOfflineMode(true);
+        }
+      } catch {
+        // Ignore storage errors
       }
-      const savedKey = localStorage.getItem(CACHE_KEY_API);
-      if (savedKey) setApiKey(savedKey);
-      const savedProvider = localStorage.getItem(CACHE_KEY_PROVIDER);
-      if (savedProvider === "openai" || savedProvider === "gemini") {
-        setApiProvider(savedProvider);
-      }
-      if (typeof navigator !== "undefined" && !navigator.onLine) {
-        setOfflineMode(true);
-      }
-    } catch {
-      // Ignore storage errors
-    }
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const fetchEnvironment = useCallback(
@@ -158,7 +161,10 @@ export default function IrisHomePage() {
   );
 
   useEffect(() => {
-    fetchEnvironment(selectedLocation, offlineMode);
+    const timer = setTimeout(() => {
+      void fetchEnvironment(selectedLocation, offlineMode);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [selectedLocation, offlineMode, fetchEnvironment]);
 
   useEffect(() => {
@@ -282,6 +288,7 @@ export default function IrisHomePage() {
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <AerisShell
       activeTab={activeTab}
       onTabChange={setActiveTab}
@@ -360,6 +367,7 @@ export default function IrisHomePage() {
               members={members}
               activities={activities}
               onLogActivity={handleLogFamilyActivity}
+              aqi={env?.current.aqi ?? null}
             />
           )}
 
@@ -394,5 +402,6 @@ export default function IrisHomePage() {
         onSaveApiConfig={handleSaveApiConfig}
       />
     </AerisShell>
+    </MotionConfig>
   );
 }

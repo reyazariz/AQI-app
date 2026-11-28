@@ -1,154 +1,272 @@
 @import "tailwindcss";
 
 :root {
-  --background: #060b14;
-  --foreground: #e6edf7;
-  --surface: #0b1220;
-  --surface-elevated: #111a2e;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --accent-emerald: #10b981;
-  --accent-cyan: #06b6d4;
-  --accent-blue: #3b82f6;
+  /* Exact Liquid Glass Palette */
+  --color-white: #FFFFFF;
+  --bg-main: #F8FAFD;
+  --bg-secondary: #EDF2F7;
+  --bg-elevated: #FFFFFF;
+
+  /* Primary Identity & Environmental Accents */
+  --glacier-blue: #DCEEFF;
+  --soft-blue: #9CCBEE;
+  --navy-blue: #17365D;
+  --deep-navy: #102A43;
+
+  /* Text & Structure */
+  --slate-grey: #64748B;
+  --mist-grey: #EDF2F7;
+  --border-blue-grey: #D9E8F5;
+
+  /* Semantic mappings */
+  --text-primary: var(--deep-navy);
+  --text-secondary: var(--slate-grey);
+  --text-muted: #8FA2B7;
+
+  /* Legacy aliases for maximum backwards compatibility */
+  --navy-deep: var(--navy-blue);
+  --navy-secondary: var(--deep-navy);
+  --accent-primary: var(--navy-blue);
+  --ice-blue: var(--glacier-blue);
+  --border-standard: var(--border-blue-grey);
+
+  /* Liquid Glass Surfaces */
+  --glass-surface: rgba(255, 255, 255, 0.76);
+  --glass-surface-elevated: rgba(255, 255, 255, 0.84);
+  --glass-surface-floating: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(255, 255, 255, 0.9);
+  --shadow-subtle: rgba(23, 54, 93, 0.05);
+  --shadow-medium: rgba(23, 54, 93, 0.08);
+
+  /* Compatibility aliases */
+  --background: var(--bg-main);
+  --foreground: var(--text-primary);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background: var(--bg-main);
+  --color-foreground: var(--text-primary);
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, monospace;
 }
 
 html {
   scroll-behavior: smooth;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
-  background-color: var(--background);
+  background-color: var(--bg-main);
   background-image:
-    radial-gradient(ellipse 80% 50% at 20% -10%, rgba(16, 185, 129, 0.08), transparent),
-    radial-gradient(ellipse 60% 40% at 85% 0%, rgba(6, 182, 212, 0.07), transparent);
-  color: var(--foreground);
-  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+    radial-gradient(ellipse 75% 50% at 12% -6%, rgba(220, 238, 255, 0.65), transparent),
+    radial-gradient(ellipse 65% 45% at 88% -2%, rgba(156, 203, 238, 0.28), transparent),
+    radial-gradient(ellipse 80% 60% at 50% 100%, rgba(220, 238, 255, 0.4), transparent);
+  background-attachment: fixed;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-/* Custom sleek scrollbar */
+/* Custom refined scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #060b14;
+  background: var(--mist-grey);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.2);
+  background: #C4D9EC;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(16, 185, 129, 0.4);
+  background: var(--soft-blue);
 }
 
 /* ═══════════════════════════════════════════════════
-   GLOBAL CURSOR & CARD INTERACTIONS
+   AUTHENTIC LIQUID GLASS DESIGN SYSTEM UTILITIES
    ═══════════════════════════════════════════════════ */
 
-#cursor-glow {
-  pointer-events: none;
-  position: fixed;
-  width: 480px;
-  height: 480px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(16, 185, 129, 0.06) 0%, rgba(6, 182, 212, 0.03) 40%, transparent 70%);
-  transform: translate(-50%, -50%);
-  transition: left 0.12s ease-out, top 0.12s ease-out;
-  z-index: 0;
-  mix-blend-mode: screen;
-}
-
-.iris-card {
-  transition:
-    transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
-    box-shadow 0.22s ease,
-    border-color 0.22s ease;
-  will-change: transform, box-shadow;
-  position: relative;
-  z-index: 1;
-}
-
-.iris-card:hover {
-  transform: translateY(-3px) scale(1.012);
+/* Base Liquid Glass (Panels, Cards, Metrics) */
+.liquid-glass,
+.arctic-glass {
+  background: var(--glass-surface);
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
   box-shadow:
-    0 0 0 1px rgba(16, 185, 129, 0.18),
-    0 8px 32px rgba(0, 0, 0, 0.4),
-    0 0 24px rgba(16, 185, 129, 0.08);
-  border-color: rgba(16, 185, 129, 0.25) !important;
+    0 4px 20px var(--shadow-subtle),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(217, 232, 245, 0.35);
 }
 
-.iris-stat {
+/* Elevated Liquid Glass (Active panels, Drawers, Modals) */
+.liquid-glass-elevated,
+.arctic-glass-elevated {
+  background: var(--glass-surface-elevated);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid var(--border-blue-grey);
+  box-shadow:
+    0 8px 32px var(--shadow-medium),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+}
+
+/* Floating Glass Overlay (Drawers, Tooltips, Modals, Floating action buttons) */
+.liquid-glass-floating {
+  background: var(--glass-surface-floating);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 20px 48px rgba(16, 42, 67, 0.12),
+    0 4px 12px rgba(23, 54, 93, 0.06),
+    inset 0 1px 0 #FFFFFF;
+}
+
+/* Liquid Navigation Glass (Header, Sidebar) */
+.liquid-glass-nav,
+.arctic-nav-glass {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  border-color: var(--border-blue-grey);
+  box-shadow: 0 2px 14px rgba(23, 54, 93, 0.04);
+}
+
+/* Fallback for browsers without backdrop-filter support */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .liquid-glass,
+  .liquid-glass-elevated,
+  .liquid-glass-floating,
+  .liquid-glass-nav,
+  .arctic-glass,
+  .arctic-glass-elevated,
+  .arctic-nav-glass {
+    background: #FFFFFF !important;
+  }
+}
+
+/* Solid Clean Surfaces */
+.arctic-surface {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-blue-grey);
+  box-shadow: 0 2px 10px var(--shadow-subtle);
+}
+
+.arctic-surface-subtle {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-blue-grey);
+}
+
+/* Interactive Card Transitions */
+.liquid-card,
+.arctic-card {
   transition:
-    transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
-    box-shadow 0.2s ease,
-    border-color 0.2s ease;
-  will-change: transform;
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease,
+    border-color 0.22s ease,
+    background-color 0.22s ease;
 }
 
-.iris-stat:hover {
-  transform: translateY(-2px) scale(1.015);
-  box-shadow: 0 4px 20px rgba(16, 185, 129, 0.12), 0 0 0 1px rgba(16, 185, 129, 0.15);
-  border-color: rgba(16, 185, 129, 0.2) !important;
+.liquid-card:hover,
+.arctic-card:hover {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 10px 30px rgba(23, 54, 93, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  border-color: var(--soft-blue);
 }
 
-.iris-btn {
-  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease, background 0.18s ease;
-  will-change: transform;
+/* Navy Primary Button */
+.liquid-btn-primary,
+.arctic-btn-primary {
+  background: var(--navy-blue);
+  color: #FFFFFF;
+  transition: background-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+  box-shadow: 0 2px 8px rgba(23, 54, 93, 0.18);
 }
 
-.iris-btn:hover {
-  transform: translateY(-1px) scale(1.03);
-  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3);
+.liquid-btn-primary:hover:not(:disabled),
+.arctic-btn-primary:hover:not(:disabled) {
+  background: var(--deep-navy);
+  box-shadow: 0 4px 14px rgba(16, 42, 67, 0.24);
 }
 
-.iris-btn:active {
-  transform: translateY(0) scale(0.98);
+.liquid-btn-primary:active:not(:disabled),
+.arctic-btn-primary:active:not(:disabled) {
+  transform: scale(0.99);
 }
 
-.iris-row {
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+/* Secondary & Ghost Buttons */
+.liquid-btn-secondary,
+.arctic-btn-secondary {
+  background: var(--bg-elevated);
+  color: var(--navy-blue);
+  border: 1px solid var(--border-blue-grey);
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
-.iris-row:hover {
-  background: rgba(16, 185, 129, 0.06) !important;
-  border-color: rgba(16, 185, 129, 0.15) !important;
-  transform: translateX(2px);
+.liquid-btn-secondary:hover:not(:disabled),
+.arctic-btn-secondary:hover:not(:disabled) {
+  background: var(--glacier-blue);
+  border-color: var(--soft-blue);
+  color: var(--deep-navy);
 }
 
-.iris-input {
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+/* Form Controls with subtle liquid inner glow */
+.liquid-input,
+.arctic-input {
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--text-primary);
+  border: 1px solid var(--border-blue-grey);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
-.iris-input:focus {
+.liquid-input::placeholder,
+.arctic-input::placeholder {
+  color: var(--text-muted);
+}
+
+.liquid-input:focus,
+.arctic-input:focus {
   outline: none;
-  border-color: rgba(16, 185, 129, 0.5) !important;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12);
+  background: #FFFFFF;
+  border-color: var(--navy-blue);
+  box-shadow: 0 0 0 3px rgba(156, 203, 238, 0.35);
 }
 
-.iris-badge {
-  transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.iris-badge:hover {
-  transform: scale(1.08);
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .liquid-card,
+  .arctic-card,
+  .liquid-btn-primary,
+  .arctic-btn-primary,
+  .liquid-btn-secondary,
+  .arctic-btn-secondary,
+  .liquid-input,
+  .arctic-input {
+    transition: none !important;
+  }
+  .liquid-card:hover,
+  .arctic-card:hover {
+    transform: none !important;
+  }
 }
 
 @media print {
   body {
-    background: #ffffff !important;
-    color: #0f172a !important;
+    background: #FFFFFF !important;
+    color: #102A43 !important;
   }
-
   .no-print {
     display: none !important;
   }

@@ -64,26 +64,26 @@ export function CleanAirTwin({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#0b1220] to-[#0f1c30] border border-emerald-500/20 p-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="liquid-glass rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-emerald-300 text-xs font-semibold uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-[#17365D] text-xs font-semibold uppercase tracking-wider">
             <Sparkles className="w-4 h-4" />
             AI Clean Air Twin • Household Digital Assistant
           </div>
-          <h1 className="mt-1.5 text-xl sm:text-2xl font-semibold text-white">
+          <h1 className="mt-1.5 text-xl sm:text-2xl font-semibold text-[#102A43]">
             {profile.name} — Adaptive Daily Routine
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Dynamically calibrated to {env?.locationName ?? profile.locationName}{" "}
-            (AQI {env?.current.aqi ?? "—"}), {profile.familySize} family members,
+          <p className="mt-1 text-sm text-[#64748B]">
+            Calibrated to {env?.locationName ?? profile.locationName}{" "}
+            (AQI {env?.current.aqi ?? "Unavailable"}), {profile.familySize} family members,
             and your {profile.homeType.replace("_", " ")} setup.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="text-right px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.08]">
-            <div className="text-[11px] text-slate-400">Routine Progress</div>
-            <div className="text-sm font-semibold text-emerald-300 font-mono">
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="text-right px-3.5 py-2 rounded-xl bg-[#EDF2F7] border border-[#D9E8F5]">
+            <div className="text-[11px] font-medium text-[#64748B]">Routine Progress</div>
+            <div className="text-sm font-semibold text-[#102A43] font-mono">
               {completedCount} / {schedule.length} completed
             </div>
           </div>
@@ -92,9 +92,9 @@ export function CleanAirTwin({
               setDraft(profile);
               setEditingProfile((v) => !v);
             }}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-sm font-medium text-slate-100 transition-colors"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl liquid-btn-secondary text-sm font-medium"
           >
-            <SlidersHorizontal className="w-4 h-4 text-cyan-400" />
+            <SlidersHorizontal className="w-4 h-4 text-[#17365D]" />
             {editingProfile ? "Close Profile" : "Customize Twin"}
           </button>
         </div>
@@ -104,30 +104,30 @@ export function CleanAirTwin({
       {editingProfile && (
         <form
           onSubmit={handleSaveProfile}
-          className="rounded-2xl bg-[#0b1220] border border-cyan-500/25 p-6 space-y-5"
+          className="liquid-glass-elevated rounded-2xl p-6 space-y-5"
         >
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-100">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <h2 className="text-base font-semibold text-[#102A43]">
               Household Environmental Profile
             </h2>
-            <span className="text-xs text-slate-400">
-              Changes immediately adapt your schedule
+            <span className="text-xs text-[#64748B]">
+              Changes immediately adapt your simulated daily schedule
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <label className="space-y-1.5 text-xs">
-              <span className="text-slate-300">Household Name</span>
+              <span className="font-medium text-[#102A43]">Household Name</span>
               <input
                 type="text"
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                className="w-full rounded-xl bg-[#060b14] border border-white/10 px-3 py-2 text-sm text-white"
+                className="w-full rounded-xl liquid-input px-3 py-2 text-sm"
               />
             </label>
 
             <label className="space-y-1.5 text-xs">
-              <span className="text-slate-300">Family Size</span>
+              <span className="font-medium text-[#102A43]">Family Size</span>
               <input
                 type="number"
                 min={1}
@@ -136,12 +136,12 @@ export function CleanAirTwin({
                 onChange={(e) =>
                   setDraft({ ...draft, familySize: Number(e.target.value) || 1 })
                 }
-                className="w-full rounded-xl bg-[#060b14] border border-white/10 px-3 py-2 text-sm text-white"
+                className="w-full rounded-xl liquid-input px-3 py-2 text-sm"
               />
             </label>
 
             <label className="space-y-1.5 text-xs">
-              <span className="text-slate-300">Home Type</span>
+              <span className="font-medium text-[#102A43]">Home Type</span>
               <select
                 value={draft.homeType}
                 onChange={(e) =>
@@ -150,7 +150,7 @@ export function CleanAirTwin({
                     homeType: e.target.value as HouseholdProfile["homeType"],
                   })
                 }
-                className="w-full rounded-xl bg-[#060b14] border border-white/10 px-3 py-2 text-sm text-white"
+                className="w-full rounded-xl liquid-input px-3 py-2 text-sm"
               >
                 <option value="apartment">Apartment</option>
                 <option value="independent_house">Independent House</option>
@@ -160,7 +160,7 @@ export function CleanAirTwin({
             </label>
 
             <label className="space-y-1.5 text-xs">
-              <span className="text-slate-300">Transport Preference</span>
+              <span className="font-medium text-[#102A43]">Transport Preference</span>
               <select
                 value={draft.transportPreference}
                 onChange={(e) =>
@@ -170,7 +170,7 @@ export function CleanAirTwin({
                       .value as HouseholdProfile["transportPreference"],
                   })
                 }
-                className="w-full rounded-xl bg-[#060b14] border border-white/10 px-3 py-2 text-sm text-white"
+                className="w-full rounded-xl liquid-input px-3 py-2 text-sm"
               >
                 <option value="mixed">Mixed (Transit + Car)</option>
                 <option value="public_transit">Public Transit</option>
@@ -181,7 +181,7 @@ export function CleanAirTwin({
             </label>
 
             <label className="space-y-1.5 text-xs">
-              <span className="text-slate-300">Ventilation Arrangement</span>
+              <span className="font-medium text-[#102A43]">Ventilation Arrangement</span>
               <select
                 value={draft.ventilationType}
                 onChange={(e) =>
@@ -191,7 +191,7 @@ export function CleanAirTwin({
                       .value as HouseholdProfile["ventilationType"],
                   })
                 }
-                className="w-full rounded-xl bg-[#060b14] border border-white/10 px-3 py-2 text-sm text-white"
+                className="w-full rounded-xl liquid-input px-3 py-2 text-sm"
               >
                 <option value="cross_ventilation">Cross-Ventilation Windows</option>
                 <option value="natural_windows">Single-Side Windows</option>
@@ -202,62 +202,62 @@ export function CleanAirTwin({
 
             <div className="grid grid-cols-3 gap-2">
               <label className="space-y-1.5 text-xs">
-                <span className="text-slate-300">Morning</span>
+                <span className="font-medium text-[#102A43]">Morning</span>
                 <input
                   type="time"
                   value={draft.morningRoutineTime}
                   onChange={(e) =>
                     setDraft({ ...draft, morningRoutineTime: e.target.value })
                   }
-                  className="w-full rounded-xl bg-[#060b14] border border-white/10 px-2 py-2 text-xs text-white"
+                  className="w-full rounded-xl liquid-input px-2 py-2 text-xs"
                 />
               </label>
               <label className="space-y-1.5 text-xs">
-                <span className="text-slate-300">Commute</span>
+                <span className="font-medium text-[#102A43]">Commute</span>
                 <input
                   type="time"
                   value={draft.commuteTime}
                   onChange={(e) =>
                     setDraft({ ...draft, commuteTime: e.target.value })
                   }
-                  className="w-full rounded-xl bg-[#060b14] border border-white/10 px-2 py-2 text-xs text-white"
+                  className="w-full rounded-xl liquid-input px-2 py-2 text-xs"
                 />
               </label>
               <label className="space-y-1.5 text-xs">
-                <span className="text-slate-300">Return</span>
+                <span className="font-medium text-[#102A43]">Return</span>
                 <input
                   type="time"
                   value={draft.returnTime}
                   onChange={(e) =>
                     setDraft({ ...draft, returnTime: e.target.value })
                   }
-                  className="w-full rounded-xl bg-[#060b14] border border-white/10 px-2 py-2 text-xs text-white"
+                  className="w-full rounded-xl liquid-input px-2 py-2 text-xs"
                 />
               </label>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-6 pt-2">
-            <label className="flex items-center gap-2 text-sm text-slate-200 cursor-pointer">
+            <label className="flex items-center gap-2 text-sm text-[#102A43] cursor-pointer">
               <input
                 type="checkbox"
                 checked={draft.hasPurifier}
                 onChange={(e) =>
                   setDraft({ ...draft, hasPurifier: e.target.checked })
                 }
-                className="rounded accent-emerald-500"
+                className="rounded accent-[#17365D]"
               />
               Indoor HEPA Air Purifier Available
             </label>
 
-            <label className="flex items-center gap-2 text-sm text-slate-200 cursor-pointer">
+            <label className="flex items-center gap-2 text-sm text-[#102A43] cursor-pointer">
               <input
                 type="checkbox"
                 checked={draft.hasSensitiveMembers}
                 onChange={(e) =>
                   setDraft({ ...draft, hasSensitiveMembers: e.target.checked })
                 }
-                className="rounded accent-emerald-500"
+                className="rounded accent-[#17365D]"
               />
               Children, Elderly, or Sensitive Members
             </label>
@@ -266,9 +266,9 @@ export function CleanAirTwin({
           <div className="flex justify-end gap-3">
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition-colors"
+              className="px-5 py-2 rounded-xl liquid-btn-primary font-semibold text-sm"
             >
-              Save & Regenerate Twin Schedule
+              Save &amp; Regenerate Twin Schedule
             </button>
           </div>
         </form>
@@ -287,58 +287,68 @@ export function CleanAirTwin({
               key={item.id}
               className={`rounded-2xl border p-5 transition-all flex flex-col justify-between gap-4 ${
                 isCompleted
-                  ? "bg-emerald-950/25 border-emerald-500/30"
+                  ? "bg-emerald-50/75 border-emerald-200 shadow-xs"
                   : isSkipped || isIrrelevant
-                    ? "bg-[#0b1220]/50 border-white/[0.05] opacity-70"
-                    : "bg-[#0b1220]/90 border-white/[0.08]"
+                    ? "bg-[#EDF2F7]/65 border-[#D9E8F5] opacity-75"
+                    : "liquid-glass liquid-card"
               }`}
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="p-2 rounded-xl bg-white/[0.05] border border-white/[0.08] text-cyan-300">
+                  <div className="flex items-center gap-2.5">
+                    <span className="p-2 rounded-xl bg-[#DCEEFF] border border-[#9CCBEE]/50 text-[#102A43]">
                       <BlockIcon className="w-4 h-4" />
                     </span>
                     <div>
-                      <span className="text-xs uppercase tracking-wider text-slate-400 font-semibold">
+                      <span className="text-xs uppercase tracking-wider text-[#17365D] font-semibold">
                         {item.timeBlock}
                       </span>
-                      <div className="flex items-center gap-1 text-xs text-slate-400">
+                      <div className="flex items-center gap-1 text-xs text-[#64748B]">
                         <Clock className="w-3 h-3" />
                         {item.timeRange}
                       </div>
                     </div>
                   </div>
 
-                  <span className="text-[11px] px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-slate-300 capitalize">
+                  <span
+                    className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border capitalize ${
+                      isCompleted
+                        ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                        : isSkipped
+                          ? "bg-amber-50 text-amber-800 border-amber-200"
+                          : isIrrelevant
+                            ? "bg-red-50 text-red-700 border-red-200"
+                            : "bg-[#EDF2F7] text-[#17365D] border-[#D9E8F5]"
+                    }`}
+                  >
                     {item.status}
                   </span>
                 </div>
 
-                <h3 className="mt-4 text-base font-semibold text-slate-100">
+                <h3 className="mt-4 text-base font-semibold text-[#102A43]">
                   {item.title}
                 </h3>
-                <p className="mt-1.5 text-sm text-slate-300 leading-relaxed">
+                <p className="mt-1.5 text-sm text-[#64748B] leading-relaxed">
                   {item.action}
                 </p>
 
-                <div className="mt-3 rounded-xl bg-[#060b14]/70 border border-white/[0.05] p-3 text-xs space-y-1">
+                <div className="mt-3 rounded-xl bg-[#EDF2F7]/80 border border-[#D9E8F5] p-3 text-xs space-y-1">
                   <div>
-                    <span className="text-emerald-400 font-medium">Reason: </span>
-                    <span className="text-slate-300">{item.reason}</span>
+                    <span className="text-[#102A43] font-semibold">Reason: </span>
+                    <span className="text-[#64748B]">{item.reason}</span>
                   </div>
                   <div>
-                    <span className="text-cyan-400 font-medium">Benefit: </span>
-                    <span className="text-slate-300">{item.expectedBenefit}</span>
+                    <span className="text-[#17365D] font-semibold">Benefit: </span>
+                    <span className="text-[#64748B]">{item.expectedBenefit}</span>
                   </div>
-                  <div className="text-[11px] text-slate-500 pt-1">
+                  <div className="text-[11px] text-[#94A3B8] pt-1">
                     Source: {item.dataSourceOrAssumption}
                   </div>
                 </div>
               </div>
 
               {/* Feedback Controls */}
-              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/[0.06]">
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#D9E8F5]">
                 <button
                   onClick={() =>
                     onUpdateStatus(
@@ -348,8 +358,8 @@ export function CleanAirTwin({
                   }
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                     isCompleted
-                      ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-                      : "bg-white/[0.04] text-slate-300 border-white/10 hover:bg-emerald-500/15 hover:text-emerald-300"
+                      ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                      : "liquid-btn-secondary hover:bg-emerald-50 hover:text-emerald-800 hover:border-emerald-200"
                   }`}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
@@ -365,8 +375,8 @@ export function CleanAirTwin({
                   }
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                     isSkipped
-                      ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
-                      : "bg-white/[0.04] text-slate-400 border-white/10 hover:text-slate-200"
+                      ? "bg-amber-100 text-amber-800 border-amber-300"
+                      : "liquid-btn-secondary"
                   }`}
                 >
                   <SkipForward className="w-3.5 h-3.5" />
@@ -382,8 +392,8 @@ export function CleanAirTwin({
                   }
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                     isIrrelevant
-                      ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
-                      : "bg-white/[0.04] text-slate-400 border-white/10 hover:text-slate-200"
+                      ? "bg-red-100 text-red-800 border-red-300"
+                      : "liquid-btn-secondary"
                   }`}
                 >
                   <XCircle className="w-3.5 h-3.5" />

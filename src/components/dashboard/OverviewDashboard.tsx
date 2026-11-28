@@ -56,28 +56,37 @@ const CATEGORY_META: Record<
   health_outdoor: {
     label: "Health & Outdoor",
     icon: HeartPulse,
-    accent: "text-rose-300 bg-rose-500/10 border-rose-500/20",
+    accent: "text-rose-700 bg-rose-50 border-rose-200",
   },
   transportation: {
     label: "Transportation",
     icon: Car,
-    accent: "text-cyan-300 bg-cyan-500/10 border-cyan-500/20",
+    accent: "text-[#17365D] bg-[#DCEEFF] border-[#9CCBEE]",
   },
   home_environment: {
     label: "Home Environment",
     icon: Home,
-    accent: "text-emerald-300 bg-emerald-500/10 border-emerald-500/20",
+    accent: "text-emerald-700 bg-emerald-50 border-emerald-200",
   },
   family_safety: {
     label: "Family Safety",
     icon: ShieldCheck,
-    accent: "text-amber-300 bg-amber-500/10 border-amber-500/20",
+    accent: "text-amber-800 bg-amber-50 border-amber-200",
   },
   sustainable_lifestyle: {
     label: "Sustainable Lifestyle",
     icon: Leaf,
-    accent: "text-blue-300 bg-blue-500/10 border-blue-500/20",
+    accent: "text-[#102A43] bg-[#EDF2F7] border-[#D9E8F5]",
   },
+};
+
+const CHART_TOOLTIP_STYLE = {
+  backgroundColor: "rgba(255, 255, 255, 0.96)",
+  borderColor: "#D9E8F5",
+  borderRadius: "12px",
+  fontSize: "12px",
+  color: "#102A43",
+  boxShadow: "0 12px 28px rgba(16, 42, 67, 0.1)",
 };
 
 export function OverviewDashboard({
@@ -92,11 +101,11 @@ export function OverviewDashboard({
   if (loading && !env) {
     return (
       <div className="space-y-6 animate-pulse">
-        <div className="h-44 rounded-2xl bg-white/[0.04] border border-white/[0.07]" />
+        <div className="h-44 rounded-2xl liquid-glass" />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="h-32 rounded-2xl bg-white/[0.04]" />
-          <div className="h-32 rounded-2xl bg-white/[0.04]" />
-          <div className="h-32 rounded-2xl bg-white/[0.04]" />
+          <div className="h-32 rounded-2xl liquid-glass" />
+          <div className="h-32 rounded-2xl liquid-glass" />
+          <div className="h-32 rounded-2xl liquid-glass" />
         </div>
       </div>
     );
@@ -104,8 +113,8 @@ export function OverviewDashboard({
 
   if (!env) {
     return (
-      <div className="rounded-2xl bg-[#0b1220] border border-white/[0.08] p-8 text-center">
-        <p className="text-slate-300">
+      <div className="rounded-2xl liquid-glass p-8 text-center">
+        <p className="text-[#64748B] text-sm">
           No environmental data loaded yet. Select a city above to fetch live or
           reference readings.
         </p>
@@ -168,65 +177,69 @@ export function OverviewDashboard({
       {/* Hero Row: Live AQI + AI Environmental Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Live AQI Card */}
-        <div
-          className={`lg:col-span-5 iris-card rounded-2xl bg-[#0b1220]/90 border border-white/[0.08] p-6 backdrop-blur-md ${aqiToken.glowClass}`}
-        >
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-xs uppercase tracking-wider text-slate-400 font-medium">
-                Live Air Quality • {env.locationName}
-              </p>
-              <div className="mt-2 flex items-baseline gap-3">
-                <span className="text-5xl font-semibold tracking-tight text-white font-mono">
-                  {current.aqi}
-                </span>
-                <span
-                  className={`px-2.5 py-1 rounded-full text-xs font-medium border ${aqiToken.badgeBg} ${aqiToken.badgeText} ${aqiToken.badgeBorder}`}
-                >
-                  {current.category}
-                </span>
+        <div className="lg:col-span-5 liquid-glass liquid-card rounded-2xl p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[11px] uppercase tracking-wider text-[#64748B] font-semibold">
+                  Live Air Quality • {env.locationName}
+                </p>
+                <div className="mt-2.5 flex items-baseline gap-3 flex-wrap">
+                  <span className="text-5xl font-semibold tracking-tight text-[#102A43] font-mono">
+                    {current.aqi}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${aqiToken.badgeBg} ${aqiToken.badgeText} ${aqiToken.badgeBorder}`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full ${aqiToken.dotColor}`}
+                      aria-hidden="true"
+                    />
+                    {current.category}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#EDF2F7] border border-[#D9E8F5] text-xs font-medium text-[#102A43]">
+                <TrendIcon
+                  className={`w-3.5 h-3.5 ${
+                    current.trend === "rising"
+                      ? "text-red-600"
+                      : current.trend === "falling"
+                        ? "text-emerald-600"
+                        : "text-[#64748B]"
+                  }`}
+                />
+                <span className="capitalize">{current.trend}</span>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-slate-300">
-              <TrendIcon
-                className={`w-3.5 h-3.5 ${
-                  current.trend === "rising"
-                    ? "text-rose-400"
-                    : current.trend === "falling"
-                      ? "text-emerald-400"
-                      : "text-slate-400"
-                }`}
-              />
-              <span className="capitalize">{current.trend}</span>
+            {/* Weather Strip */}
+            <div className="mt-6 grid grid-cols-3 gap-2.5 pt-4 border-t border-[#D9E8F5]">
+              <div className="flex items-center gap-2 text-xs font-medium text-[#102A43]">
+                <Thermometer className="w-4 h-4 text-[#17365D]" />
+                <span>
+                  {current.temperatureC != null ? `${current.temperatureC}°C` : "Unavailable"}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-medium text-[#102A43]">
+                <Droplets className="w-4 h-4 text-[#17365D]" />
+                <span>
+                  {current.humidityPct != null ? `${current.humidityPct}%` : "Unavailable"}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 text-xs font-medium text-[#102A43]">
+                <Wind className="w-4 h-4 text-[#17365D]" />
+                <span>
+                  {current.windSpeedKmh != null
+                    ? `${current.windSpeedKmh} km/h`
+                    : "Unavailable"}
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Weather Strip */}
-          <div className="mt-5 grid grid-cols-3 gap-2.5 pt-4 border-t border-white/[0.07]">
-            <div className="flex items-center gap-2 text-xs text-slate-300">
-              <Thermometer className="w-4 h-4 text-cyan-400" />
-              <span>
-                {current.temperatureC != null ? `${current.temperatureC}°C` : "N/A"}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-slate-300">
-              <Droplets className="w-4 h-4 text-blue-400" />
-              <span>
-                {current.humidityPct != null ? `${current.humidityPct}%` : "N/A"}
-              </span>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-slate-300">
-              <Wind className="w-4 h-4 text-emerald-400" />
-              <span>
-                {current.windSpeedKmh != null
-                  ? `${current.windSpeedKmh} km/h`
-                  : "N/A"}
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-4 flex items-center justify-between text-[11px] text-slate-400">
+          <div className="mt-4 pt-3 border-t border-[#D9E8F5]/70 flex items-center justify-between text-[11px] text-[#64748B]">
             <span className="truncate">Source: {current.sourceName}</span>
             <span className="flex items-center gap-1 shrink-0">
               <Clock className="w-3 h-3" />
@@ -236,18 +249,18 @@ export function OverviewDashboard({
         </div>
 
         {/* AI Environmental Summary */}
-        <div className="lg:col-span-7 iris-card rounded-2xl bg-[#0b1220]/90 border border-white/[0.08] p-6 flex flex-col justify-between">
+        <div className="lg:col-span-7 liquid-glass liquid-card rounded-2xl p-6 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-emerald-300 text-xs font-semibold uppercase tracking-wider">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 text-[#17365D] text-xs font-semibold uppercase tracking-wider">
                 <Sparkles className="w-4 h-4" />
-                AI Environmental Summary
+                Environmental Intelligence Summary
               </div>
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[#EDF2F7] border border-[#D9E8F5] text-[#64748B]">
                 Tailored to {profile.name} ({profile.familySize} members)
               </span>
             </div>
-            <p className="mt-3 text-base sm:text-lg text-slate-100 leading-relaxed">
+            <p className="mt-3 text-base sm:text-lg text-[#102A43] leading-relaxed font-medium">
               {summary}
             </p>
           </div>
@@ -266,15 +279,17 @@ export function OverviewDashboard({
                     }
                     className={`text-left rounded-xl border px-3 py-2.5 transition-all ${
                       isSelected
-                        ? "bg-emerald-500/15 border-emerald-500/40"
-                        : "bg-[#060b14]/80 border-white/[0.06] hover:border-white/20"
+                        ? "bg-[#DCEEFF] border-[#17365D] shadow-xs"
+                        : "bg-white/80 border-[#D9E8F5] hover:border-[#9CCBEE]"
                     }`}
                   >
-                    <div className="text-[11px] text-slate-400">{p.label}</div>
-                    <div className="mt-1 text-sm font-semibold font-mono text-slate-100">
-                      {p.value != null ? p.value : "—"}
+                    <div className="text-[11px] font-medium text-[#64748B]">
+                      {p.label}
+                    </div>
+                    <div className="mt-1 text-sm font-semibold font-mono text-[#102A43]">
+                      {p.value != null ? p.value : "N/A"}
                       {p.value != null && (
-                        <span className="ml-1 text-[10px] font-normal text-slate-500">
+                        <span className="ml-1 text-[10px] font-normal text-[#64748B]">
                           {p.unit}
                         </span>
                       )}
@@ -284,8 +299,8 @@ export function OverviewDashboard({
               })}
             </div>
             {selectedPollutant && (
-              <div className="rounded-xl bg-[#060b14]/90 border border-emerald-500/25 px-3.5 py-2.5 text-xs text-slate-300">
-                <span className="font-semibold text-emerald-300">
+              <div className="rounded-xl bg-[#EDF2F7] border border-[#D9E8F5] px-3.5 py-2.5 text-xs text-[#102A43]">
+                <span className="font-semibold text-[#17365D]">
                   {selectedPollutant}:{" "}
                 </span>
                 {pollutants.find((p) => p.label === selectedPollutant)?.detail}
@@ -296,7 +311,7 @@ export function OverviewDashboard({
       </div>
 
       {/* Quick Action Pillars */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {[
           {
             title: "AI Clean Air Twin",
@@ -322,26 +337,26 @@ export function OverviewDashboard({
           <button
             key={q.tab}
             onClick={() => onNavigate(q.tab)}
-            className="iris-btn iris-card text-left rounded-2xl bg-[#0b1220]/70 hover:bg-[#111a2e] border border-white/[0.07] hover:border-emerald-500/30 p-4 group"
+            className="liquid-glass liquid-card text-left rounded-2xl p-4 group"
           >
-            <div className="text-sm font-semibold text-slate-100 group-hover:text-emerald-300 transition-colors">
+            <div className="text-sm font-semibold text-[#102A43] group-hover:text-[#17365D] transition-colors">
               {q.title}
             </div>
-            <div className="mt-1 text-xs text-slate-400">{q.sub}</div>
+            <div className="mt-1 text-xs text-[#64748B]">{q.sub}</div>
           </button>
         ))}
       </div>
 
       {/* Environmental Trends Charts */}
-      <div className="rounded-2xl bg-[#0b1220]/90 border border-white/[0.08] p-6">
+      <div className="liquid-glass rounded-2xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <div>
-            <h2 className="text-base font-semibold text-slate-100">
+            <h2 className="text-base font-semibold text-[#102A43]">
               Environmental Trends & Forecast
             </h2>
-            <p className="text-xs text-slate-400 mt-0.5">{env.forecastNote}</p>
+            <p className="text-xs text-[#64748B] mt-0.5">{env.forecastNote}</p>
           </div>
-          <div className="flex items-center gap-1.5 bg-[#060b14] p-1 rounded-xl border border-white/[0.07]">
+          <div className="flex items-center gap-1 bg-[#EDF2F7] p-1 rounded-xl border border-[#D9E8F5]">
             {[
               { id: "24h" as const, label: "24h AQI" },
               { id: "7d" as const, label: "7-Day Trend" },
@@ -352,8 +367,8 @@ export function OverviewDashboard({
                 onClick={() => setChartView(t.id)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                   chartView === t.id
-                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-white text-[#102A43] border border-[#D9E8F5] shadow-xs"
+                    : "text-[#64748B] hover:text-[#102A43]"
                 }`}
               >
                 {t.label}
@@ -367,74 +382,53 @@ export function OverviewDashboard({
             {chartView === "24h" ? (
               <AreaChart data={env.hourly24h}>
                 <defs>
-                  <linearGradient id="aqiGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                  <linearGradient id="aqiGradLiquid" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#17365D" stopOpacity={0.25} />
+                    <stop offset="95%" stopColor="#17365D" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis dataKey="time" stroke="#64748b" fontSize={11} />
-                <YAxis stroke="#64748b" fontSize={11} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "#0b1220",
-                    borderColor: "rgba(255,255,255,0.12)",
-                    borderRadius: "12px",
-                    fontSize: "12px",
-                  }}
-                />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2ECF7" />
+                <XAxis dataKey="time" stroke="#64748B" fontSize={11} />
+                <YAxis stroke="#64748B" fontSize={11} />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                 <Area
                   type="monotone"
                   dataKey="aqi"
                   name="US AQI"
-                  stroke="#10b981"
+                  stroke="#17365D"
                   strokeWidth={2}
-                  fill="url(#aqiGrad)"
+                  fill="url(#aqiGradLiquid)"
                 />
               </AreaChart>
             ) : chartView === "7d" ? (
               <AreaChart data={env.daily7d}>
                 <defs>
-                  <linearGradient id="dailyGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#06b6d4" stopOpacity={0} />
+                  <linearGradient id="dailyGradLiquid" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#9CCBEE" stopOpacity={0.45} />
+                    <stop offset="95%" stopColor="#9CCBEE" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis dataKey="day" stroke="#64748b" fontSize={11} />
-                <YAxis stroke="#64748b" fontSize={11} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "#0b1220",
-                    borderColor: "rgba(255,255,255,0.12)",
-                    borderRadius: "12px",
-                    fontSize: "12px",
-                  }}
-                />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2ECF7" />
+                <XAxis dataKey="day" stroke="#64748B" fontSize={11} />
+                <YAxis stroke="#64748B" fontSize={11} />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                 <Area
                   type="monotone"
                   dataKey="aqi"
                   name="Daily Avg AQI"
-                  stroke="#06b6d4"
+                  stroke="#17365D"
                   strokeWidth={2}
-                  fill="url(#dailyGrad)"
+                  fill="url(#dailyGradLiquid)"
                 />
               </AreaChart>
             ) : (
               <BarChart data={env.daily7d}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis dataKey="day" stroke="#64748b" fontSize={11} />
-                <YAxis stroke="#64748b" fontSize={11} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "#0b1220",
-                    borderColor: "rgba(255,255,255,0.12)",
-                    borderRadius: "12px",
-                    fontSize: "12px",
-                  }}
-                />
-                <Bar dataKey="pm25" name="PM2.5 (µg/m³)" fill="#10b981" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="pm10" name="PM10 (µg/m³)" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2ECF7" />
+                <XAxis dataKey="day" stroke="#64748B" fontSize={11} />
+                <YAxis stroke="#64748B" fontSize={11} />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+                <Bar dataKey="pm25" name="PM2.5 (µg/m³)" fill="#17365D" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="pm10" name="PM10 (µg/m³)" fill="#9CCBEE" radius={[4, 4, 0, 0]} />
               </BarChart>
             )}
           </ResponsiveContainer>
@@ -443,12 +437,12 @@ export function OverviewDashboard({
 
       {/* Today's Recommendations */}
       <div>
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-base font-semibold text-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 className="text-base font-semibold text-[#102A43]">
             Today&apos;s Personalized Recommendations
           </h2>
-          <span className="text-xs text-slate-400">
-            Every action includes reason, effort & data source
+          <span className="text-xs text-[#64748B]">
+            Every action includes reason, effort &amp; data source
           </span>
         </div>
 
@@ -459,45 +453,45 @@ export function OverviewDashboard({
             return (
               <div
                 key={rec.id}
-                className="rounded-2xl bg-[#0b1220]/85 border border-white/[0.08] p-5 flex flex-col justify-between gap-4"
+                className="liquid-glass liquid-card rounded-2xl p-5 flex flex-col justify-between gap-4"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border ${meta.accent}`}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${meta.accent}`}
                     >
                       <Icon className="w-3.5 h-3.5" />
                       {meta.label}
                     </span>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[11px] font-medium text-[#64748B]">
                       Effort: {rec.effort}
                     </span>
                   </div>
 
-                  <h3 className="mt-3 text-sm font-semibold text-slate-100">
+                  <h3 className="mt-3 text-sm font-semibold text-[#102A43]">
                     {rec.title}
                   </h3>
-                  <p className="mt-1.5 text-xs text-slate-300 leading-relaxed">
+                  <p className="mt-1.5 text-xs text-[#64748B] leading-relaxed">
                     {rec.action}
                   </p>
 
-                  <div className="mt-3 rounded-xl bg-[#060b14]/70 border border-white/[0.05] p-3 text-xs space-y-1.5">
+                  <div className="mt-3 rounded-xl bg-[#EDF2F7]/80 border border-[#D9E8F5] p-3 text-xs space-y-1.5">
                     <div>
-                      <span className="text-emerald-400 font-medium">
+                      <span className="text-[#102A43] font-semibold">
                         Why it matters:{" "}
                       </span>
-                      <span className="text-slate-300">{rec.reason}</span>
+                      <span className="text-[#64748B]">{rec.reason}</span>
                     </div>
                     <div>
-                      <span className="text-cyan-400 font-medium">
+                      <span className="text-[#17365D] font-semibold">
                         Expected benefit:{" "}
                       </span>
-                      <span className="text-slate-300">{rec.expectedBenefit}</span>
+                      <span className="text-[#64748B]">{rec.expectedBenefit}</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] text-slate-500 pt-2 border-t border-white/[0.05]">
+                <div className="flex items-center justify-between text-[11px] text-[#64748B] pt-2 border-t border-[#D9E8F5]">
                   <span>Window: {rec.timeWindow}</span>
                   <span className="truncate max-w-[160px]" title={rec.dataSourceOrAssumption}>
                     {rec.dataSourceOrAssumption}

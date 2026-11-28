@@ -11,7 +11,6 @@ interface MapCanvasProps {
   routes: RouteOption[];
 }
 
-// Converts lat/lng to tile XY at given zoom
 function latLngToTile(lat: number, lng: number, zoom: number) {
   const n = Math.pow(2, zoom);
   const x = Math.floor(((lng + 180) / 360) * n);
@@ -22,7 +21,6 @@ function latLngToTile(lat: number, lng: number, zoom: number) {
   return { x, y };
 }
 
-// Project lat/lng to pixel within a bounding box of tiles
 function latLngToPixel(
   lat: number,
   lng: number,
@@ -41,7 +39,6 @@ function latLngToPixel(
     n *
     tileSize;
 
-  // Offset from center tile
   const centerPx = (tileCenterX + 0.5) * tileSize;
   const centerPy = (tileCenterY + 0.5) * tileSize;
 
@@ -71,12 +68,11 @@ export default function MapCanvas({
     const W = canvas.width;
     const H = canvas.height;
     const tileSize = 256;
-    const tileRadius = 2; // Load tiles in a 5x5 grid around center
+    const tileRadius = 2;
 
     const { x: cx, y: cy } = latLngToTile(centerLat, centerLng, zoom);
 
-    // Fill dark background immediately
-    ctx.fillStyle = "#0d1b2a";
+    ctx.fillStyle = "#EDF3FA";
     ctx.fillRect(0, 0, W, H);
 
     const proj = (lat: number, lng: number) =>
@@ -86,17 +82,16 @@ export default function MapCanvas({
     const total = (tileRadius * 2 + 1) * (tileRadius * 2 + 1);
 
     const drawOverlays = () => {
-      // Draw routes
       routes.forEach((route) => {
         if (!route.coordinates || route.coordinates.length < 2) return;
         const isAlt = route.id === "alternative";
         ctx.beginPath();
-        ctx.strokeStyle = isAlt ? "#10b981" : "#f97316";
+        ctx.strokeStyle = isAlt ? "#16A34A" : "#EA580C";
         ctx.lineWidth = isAlt ? 5 : 4;
         ctx.setLineDash(isAlt ? [] : [12, 8]);
         ctx.lineJoin = "round";
         ctx.lineCap = "round";
-        ctx.globalAlpha = 0.9;
+        ctx.globalAlpha = 0.92;
 
         route.coordinates.forEach(([lat, lng], i) => {
           const { x, y } = proj(lat, lng);
@@ -107,7 +102,6 @@ export default function MapCanvas({
         ctx.setLineDash([]);
         ctx.globalAlpha = 1;
 
-        // Start/end markers
         const start = route.coordinates[0];
         const end = route.coordinates[route.coordinates.length - 1];
         [start, end].forEach(([lat, lng], markerIdx) => {
@@ -116,96 +110,95 @@ export default function MapCanvas({
           ctx.arc(x, y, 7, 0, Math.PI * 2);
           ctx.fillStyle =
             markerIdx === 0
-              ? "#06b6d4"
+              ? "#27476B"
               : isAlt
-                ? "#10b981"
-                : "#f97316";
+                ? "#16A34A"
+                : "#EA580C";
           ctx.fill();
-          ctx.strokeStyle = "#fff";
+          ctx.strokeStyle = "#FFFFFF";
           ctx.lineWidth = 2;
           ctx.stroke();
         });
       });
 
-      // Draw monitoring stations
       stations.forEach((st) => {
         const { x, y } = proj(st.lat, st.lng);
         const aqi = st.aqi ?? 100;
         const color =
           aqi <= 50
-            ? "#10b981"
+            ? "#16A34A"
             : aqi <= 100
-              ? "#fbbf24"
+              ? "#D97706"
               : aqi <= 150
-                ? "#f97316"
-                : "#f43f5e";
+                ? "#EA580C"
+                : aqi <= 200
+                  ? "#DC2626"
+                  : "#9333EA";
 
-        // Pulsing circle
         ctx.beginPath();
-        ctx.arc(x, y, 18, 0, Math.PI * 2);
-        ctx.fillStyle = color + "33";
+        ctx.arc(x, y, 16, 0, Math.PI * 2);
+        ctx.fillStyle = color + "26";
         ctx.fill();
 
         ctx.beginPath();
-        ctx.arc(x, y, 10, 0, Math.PI * 2);
-        ctx.fillStyle = color + "66";
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.arc(x, y, 6, 0, Math.PI * 2);
+        ctx.arc(x, y, 6.5, 0, Math.PI * 2);
         ctx.fillStyle = color;
         ctx.fill();
-        ctx.strokeStyle = "#fff";
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.lineWidth = 2;
         ctx.stroke();
 
-        // Label
-        ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 11px system-ui, sans-serif";
+        ctx.font = "600 11px system-ui, sans-serif";
         ctx.textAlign = "center";
-        ctx.shadowColor = "#000";
-        ctx.shadowBlur = 3;
-        ctx.fillText(`AQI ${aqi}`, x, y - 15);
-        ctx.shadowBlur = 0;
+        const label = `AQI ${aqi}`;
+        const metrics = ctx.measureText(label);
+        const bw = metrics.width + 10;
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.beginPath();
+        ctx.roundRect(x - bw / 2, y - 28, bw, 16, 4);
+        ctx.fill();
+        ctx.strokeStyle = "#D8E5F2";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = "#172B45";
+        ctx.fillText(label, x, y - 16);
       });
 
-      // Center marker
       const { x: cx2, y: cy2 } = proj(centerLat, centerLng);
       ctx.beginPath();
       ctx.arc(cx2, cy2, 12, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(6,182,212,0.25)";
+      ctx.fillStyle = "rgba(39, 71, 107, 0.2)";
       ctx.fill();
       ctx.beginPath();
       ctx.arc(cx2, cy2, 7, 0, Math.PI * 2);
-      ctx.fillStyle = "#06b6d4";
+      ctx.fillStyle = "#172B45";
       ctx.fill();
-      ctx.strokeStyle = "#fff";
+      ctx.strokeStyle = "#FFFFFF";
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Location label
-      ctx.fillStyle = "#e2e8f0";
-      ctx.font = "bold 12px system-ui, sans-serif";
+      ctx.font = "600 12px system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.shadowColor = "#000";
-      ctx.shadowBlur = 4;
-      ctx.fillText(locationName, cx2, cy2 - 18);
-      ctx.shadowBlur = 0;
+      const lw = ctx.measureText(locationName).width + 14;
+      ctx.fillStyle = "rgba(23, 43, 69, 0.9)";
+      ctx.beginPath();
+      ctx.roundRect(cx2 - lw / 2, cy2 - 34, lw, 19, 6);
+      ctx.fill();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillText(locationName, cx2, cy2 - 20);
 
-      // Attribution
-      ctx.fillStyle = "rgba(255,255,255,0.4)";
+      ctx.fillStyle = "rgba(23, 43, 69, 0.7)";
       ctx.font = "10px system-ui, sans-serif";
       ctx.textAlign = "right";
       ctx.fillText("© OpenStreetMap contributors", W - 8, H - 6);
     };
 
-    // Try to load OSM tiles
     for (let tx = cx - tileRadius; tx <= cx + tileRadius; tx++) {
       for (let ty = cy - tileRadius; ty <= cy + tileRadius; ty++) {
         const img = new Image();
         img.crossOrigin = "anonymous";
-        // Use OSM tile servers (a/b/c subdomain)
-        const sub = ["a", "b", "c"][(Math.abs(tx + ty)) % 3];
+        const sub = ["a", "b", "c"][Math.abs(tx + ty) % 3];
         img.src = `https://${sub}.tile.openstreetmap.org/${zoom}/${tx}/${ty}.png`;
 
         const tileX = W / 2 + (tx - cx) * tileSize;
@@ -220,10 +213,9 @@ export default function MapCanvas({
           }
         };
         img.onerror = () => {
-          // Draw placeholder tile
-          ctx.fillStyle = "#0d1b2a";
+          ctx.fillStyle = "#EDF3FA";
           ctx.fillRect(tileX, tileY, tileSize, tileSize);
-          ctx.strokeStyle = "rgba(255,255,255,0.05)";
+          ctx.strokeStyle = "#D8E5F2";
           ctx.strokeRect(tileX, tileY, tileSize, tileSize);
           loaded++;
           if (loaded === total) {
@@ -234,7 +226,6 @@ export default function MapCanvas({
       }
     }
 
-    // Draw overlays immediately in case tiles are from cache
     setTimeout(drawOverlays, 100);
   }, [centerLat, centerLng, zoom, locationName, stations, routes, tilesLoaded]);
 
@@ -245,15 +236,15 @@ export default function MapCanvas({
         width={700}
         height={420}
         className="w-full h-full object-cover rounded-2xl"
-        style={{ imageRendering: "pixelated" }}
+        style={{ imageRendering: "auto" }}
       />
-      {/* Fallback OSM iframe overlay behind canvas */}
+      {/* Fallback readable OSM iframe behind canvas */}
       <div className="absolute inset-0 rounded-2xl overflow-hidden -z-10">
         <iframe
           src={`https://www.openstreetmap.org/export/embed.html?bbox=${centerLng - 0.12}%2C${centerLat - 0.09}%2C${centerLng + 0.12}%2C${centerLat + 0.09}&layer=mapnik&marker=${centerLat}%2C${centerLng}`}
           width="100%"
           height="100%"
-          style={{ border: "none", filter: "brightness(0.7) saturate(0.8)" }}
+          style={{ border: "none" }}
           title="OpenStreetMap"
           loading="lazy"
         />

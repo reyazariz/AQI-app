@@ -44,37 +44,37 @@ export function SettingsView({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl bg-[#0b1220] border border-white/[0.08] p-6 space-y-6">
-        <div className="flex items-center gap-2 text-cyan-300 text-xs font-semibold uppercase tracking-wider">
+      <div className="liquid-glass rounded-2xl p-6 space-y-6">
+        <div className="flex items-center gap-2 text-[#17365D] text-xs font-semibold uppercase tracking-wider">
           <Settings className="w-4 h-4" />
-          IRIS AI Platform Settings & API Connections
+          IRIS Platform Settings &amp; API Connections
         </div>
 
         {/* Interactive API Key Connection Card */}
         <form
           onSubmit={handleSave}
-          className="rounded-2xl bg-[#060b14] border border-cyan-500/25 p-5 space-y-4"
+          className="rounded-2xl arctic-surface p-5 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-white">
-              <KeyRound className="w-4 h-4 text-cyan-400" />
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#102A43]">
+              <KeyRound className="w-4 h-4 text-[#17365D]" />
               Connect AI Assistant API Key
             </div>
             {apiKey ? (
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
                 Connected ({apiProvider === "gemini" ? "Gemini" : "OpenAI"})
               </span>
             ) : (
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
                 Using Built-in Context Mode
               </span>
             )}
           </div>
 
-          <p className="text-xs text-slate-400">
-            Paste your Google Gemini or OpenAI API key to power open-ended
-            conversations in <strong>IRIS Assistant</strong>. Your key is stored
-            only in your browser&apos;s local storage.
+          <p className="text-xs text-[#64748B]">
+            Paste your Google Gemini or OpenAI API key to power custom inquiries
+            in <strong>IRIS Assistant</strong>. Your key is stored only in your
+            browser&apos;s local storage and is never exposed in logs.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
@@ -83,7 +83,8 @@ export function SettingsView({
               onChange={(e) =>
                 setDraftProvider(e.target.value as "gemini" | "openai")
               }
-              className="sm:col-span-3 rounded-xl bg-[#0b1220] border border-white/10 px-3 py-2.5 text-sm text-white"
+              className="sm:col-span-3 rounded-xl liquid-input px-3 py-2.5 text-sm"
+              aria-label="AI Provider"
             >
               <option value="gemini">Google Gemini</option>
               <option value="openai">OpenAI</option>
@@ -99,12 +100,12 @@ export function SettingsView({
                     ? "Enter Gemini API Key (AIza...)"
                     : "Enter OpenAI API Key (sk-...)"
                 }
-                className="w-full rounded-xl bg-[#0b1220] border border-white/10 px-3.5 py-2.5 pr-10 text-sm text-white"
+                className="w-full rounded-xl liquid-input px-3.5 py-2.5 pr-10 text-sm"
               />
               <button
                 type="button"
                 onClick={() => setShowKey((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#102A43]"
                 aria-label="Toggle API key visibility"
               >
                 {showKey ? (
@@ -117,42 +118,42 @@ export function SettingsView({
 
             <button
               type="submit"
-              className="sm:col-span-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm px-4 py-2.5 transition-colors"
+              className="sm:col-span-2 rounded-xl liquid-btn-primary font-semibold text-sm px-4 py-2.5"
             >
               Save Key
             </button>
           </div>
 
           {savedNotice && (
-            <div className="flex items-center gap-2 text-xs text-emerald-300">
-              <CheckCircle2 className="w-4 h-4" />
-              API key saved! Open IRIS Assistant to start chatting.
+            <div className="flex items-center gap-2 text-xs font-medium text-emerald-700">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              API key saved locally! Open IRIS Assistant to start querying.
             </div>
           )}
         </form>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="rounded-xl bg-[#060b14] border border-white/[0.07] p-4 space-y-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-white">
-              <Database className="w-4 h-4 text-emerald-400" />
-              Live Environmental & Map Sources
+          <div className="rounded-xl arctic-surface p-4 space-y-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#102A43]">
+              <Database className="w-4 h-4 text-[#17365D]" />
+              Live Environmental &amp; Map Sources
             </div>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Live air quality & weather data is fetched from{" "}
-              <strong>Open-Meteo</strong> (no key required), geocoding via{" "}
-              <strong>Nominatim / Open-Meteo</strong>, and real map tiles &
-              routing via <strong>OpenStreetMap + OSRM</strong>.
+            <p className="text-xs text-[#64748B] leading-relaxed">
+              Live air quality &amp; weather data is fetched from{" "}
+              <strong className="text-[#102A43]">Open-Meteo</strong> (no key required), geocoding via{" "}
+              <strong className="text-[#102A43]">Nominatim / Open-Meteo</strong>, and map tiles &amp;
+              routing via <strong className="text-[#102A43]">OpenStreetMap + OSRM</strong>.
             </p>
           </div>
 
-          <div className="rounded-xl bg-[#060b14] border border-white/[0.07] p-4 space-y-3">
-            <div className="text-sm font-semibold text-white">
-              Offline & Demo Controls
+          <div className="rounded-xl arctic-surface p-4 space-y-3">
+            <div className="text-sm font-semibold text-[#102A43]">
+              Offline &amp; Demo Controls
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <button
                 onClick={onToggleOffline}
-                className="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-slate-100"
+                className="px-4 py-2 rounded-xl liquid-btn-secondary text-xs font-medium"
               >
                 {offlineMode
                   ? "Disable Offline Emergency Mode"
@@ -161,7 +162,7 @@ export function SettingsView({
 
               <button
                 onClick={onResetDemo}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-medium text-rose-200"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-xs font-semibold text-red-700 transition-colors"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Reset Local State
