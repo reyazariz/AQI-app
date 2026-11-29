@@ -93,13 +93,15 @@ The repository includes a comprehensive, automated test suite:
 npm run test
 ```
 
-### Verified Test Suites:
-1. `tests/aqi-utils.test.mjs`: EPA AQI category bands, high-contrast color token mapping, and timestamp formatting.
-2. `tests/simulator.test.mjs`: Parameter clamping, zero-adoption baselines, maximum adoption bounds, and linear household scaling.
-3. `tests/indoor-doctor.test.mjs`: Room volume sanitization, AHAM CADR calculation, and smog-dependent ventilation rules.
-4. `tests/twin.test.mjs`: Dynamic schedule expansion, sensitive member protocol activation, and severe AQI response.
-5. `tests/exposure.test.mjs`: Distinction between live atmospheric models and demo fallbacks; relative exposure index calculation.
-6. `tests/chat-qa.test.mjs`: Offline zero-latency local question catalog verification and deterministic health safety checks.
+### Verified Test Suites (29 Automated Tests across 8 Suites):
+1. `tests/api-security.test.mjs`: Stream-based byte counting, Content-Length limits, chunk cancellation, payload validation, and IP extraction proxy trust.
+2. `tests/aqi-utils.test.mjs`: EPA AQI category bands, high-contrast color token mapping, null/invalid value safety, and timestamp formatting.
+3. `tests/environmental.test.mjs`: Preset city coordinate bounds, 24h & 7d trend structure, and transparent offline simulation disclosures.
+4. `tests/simulator.test.mjs`: Parameter clamping, zero-adoption baselines, maximum adoption bounds, household scaling, non-overlapping displacement, and NaN/Infinity sanitization.
+5. `tests/indoor-doctor.test.mjs`: Room volume sanitization, AHAM CADR calculation, smog-dependent ventilation rules, MIME type checks, and 7MB base64 size caps.
+6. `tests/twin.test.mjs`: Dynamic schedule expansion, sensitive member protocol activation, and severe AQI response.
+7. `tests/exposure.test.mjs`: Distinction between live atmospheric models and demo fallbacks; relative exposure index calculation.
+8. `tests/chat-qa.test.mjs`: Offline zero-latency local question catalog verification and deterministic health safety checks.
 
 ---
 
@@ -118,7 +120,7 @@ cd AQI-app
 # Install dependencies
 npm install
 
-# Run automated tests
+# Run automated tests (29 tests)
 npm run test
 
 # Run ESLint
@@ -148,6 +150,9 @@ GEMINI_API_KEY=your_gemini_api_key_here
 
 # Optional: Server-side OpenAI API Key
 OPENAI_API_KEY=your_openai_api_key_here
+
+# Optional: Set to true if deployed behind a trusted reverse proxy (e.g. Cloudflare, Vercel, AWS ALB)
+TRUST_PROXY=true
 ```
 
 *Note: IRIS AI operates completely out of the box with full functionality even without API keys via Open-Meteo live atmospheric modeling and built-in local clean-air intelligence.*

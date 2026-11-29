@@ -377,7 +377,7 @@ export function OverviewDashboard({
           </div>
         </div>
 
-        <div className="h-72 w-full">
+        <div className="h-72 w-full" role="region" aria-label="Environmental trends and forecast chart">
           <ResponsiveContainer width="100%" height="100%">
             {chartView === "24h" ? (
               <AreaChart data={env.hourly24h}>

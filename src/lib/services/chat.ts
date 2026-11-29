@@ -96,7 +96,6 @@ Respond concisely, in a friendly and informative tone. Use markdown formatting.`
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model.id}:generateContent?key=${encodeURIComponent(effectiveKey)}`;
 
       let lastStatus = 0;
-      let lastBody = "";
 
       // Fail-fast: at most 2 attempts per model with short delay
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -116,7 +115,6 @@ Respond concisely, in a friendly and informative tone. Use markdown formatting.`
 
           lastStatus = res.status;
           const rawBody = await res.text();
-          lastBody = rawBody;
           const callDuration = Date.now() - callStart;
 
           if (res.ok) {
@@ -163,8 +161,7 @@ Respond concisely, in a friendly and informative tone. Use markdown formatting.`
             usedLlm: false,
           };
 
-        } catch (e) {
-          lastBody = String(e);
+        } catch {
           if (attempt === 1) break;
           await sleep(600);
         }

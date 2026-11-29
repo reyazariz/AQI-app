@@ -87,3 +87,13 @@ test("Indoor Air Doctor: validates MIME types, size bounds, and labels manual fa
   assert.ok(res.observations.length >= 2);
   assert.ok(res.observations[0].startsWith("Manual guideline:"));
 });
+
+test("Indoor Air Doctor: rejects oversized base64 images exceeding 7MB threshold", () => {
+  const hugePayload = "data:image/jpeg;base64," + "A".repeat(8 * 1024 * 1024);
+  const sanitized = sanitizeRoomInput({
+    roomType: "bedroom",
+    photoDataUrl: hugePayload,
+  });
+
+  assert.equal(sanitized.photoDataUrl, undefined);
+});

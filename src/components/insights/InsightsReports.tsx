@@ -207,7 +207,7 @@ export function InsightsReports({
           <div className="text-sm font-semibold text-[#102A43] mb-4">
             24-Hour AQI Trend — {env?.locationName ?? "Unavailable"}
           </div>
-          <div className="h-56">
+          <div className="h-56" role="region" aria-label="Action distribution radar chart">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={hourlyData}>
                 <defs>
@@ -238,7 +238,7 @@ export function InsightsReports({
           <div className="text-sm font-semibold text-[#102A43] mb-4">
             Household Activity Breakdown (Points)
           </div>
-          <div className="h-56">
+          <div className="h-56" role="region" aria-label="Action distribution radar chart">
             <ResponsiveContainer width="100%" height="100%">
               <RadarChart data={catBreakdown}>
                 <PolarGrid stroke="#D9E8F5" />
@@ -267,7 +267,7 @@ export function InsightsReports({
           <div className="text-sm font-semibold text-[#102A43] mb-4">
             7-Day Average AQI Trend
           </div>
-          <div className="h-52">
+          <div className="h-52" role="region" aria-label="7-Day average AQI trend bar chart">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={dailyData} barSize={28}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2ECF7" />
@@ -306,7 +306,7 @@ export function InsightsReports({
           <div className="text-sm font-semibold text-[#102A43] mb-4">
             PM2.5 vs PM10 (µg/m³) — 7-Day
           </div>
-          <div className="h-52">
+          <div className="h-52" role="region" aria-label="7-Day average AQI trend bar chart">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={dailyData} barSize={14}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E2ECF7" />

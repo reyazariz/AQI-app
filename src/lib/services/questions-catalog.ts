@@ -148,7 +148,7 @@ export const QA_CATEGORIES: QACategory[] = [
         id: "pur-1",
         question: "How do I size an air purifier for my bedroom?",
         summary: "CADR calculation formula based on room cubic volume",
-        getAnswer: (env, profile) => {
+        getAnswer: () => {
           return `**🌬️ CADR (Clean Air Delivery Rate) Sizing Rule:**\n\n- **Formula**: \`Room Volume (m³) × 5 Air Changes/Hour = Required CADR (m³/h)\`\n- **Example**: A 4m × 3.5m × 3m bedroom (42 m³) requires a purifier with **CADR ≥ 210 m³/h**.\n- **Recommendation**: Always look for a **True HEPA H13** filter with an activated carbon pre-layer. Open the **Indoor Air Doctor** tab to compute exact specs for your room!`;
         },
       },
@@ -201,7 +201,7 @@ export const QA_CATEGORIES: QACategory[] = [
         id: "eco-1",
         question: "How can my family reduce our clean-air footprint?",
         summary: "Top 4 high-impact household habits",
-        getAnswer: (env, profile) => {
+        getAnswer: (_env, profile) => {
           return `**🌱 Clean-Air Actions for Your ${profile.familySize}-Person Household:**\n\n1. **Zero Idling**: Turn off vehicle engine when waiting at school gates or markets.\n2. **Combine Errands**: Cold engine starts produce 3× more tailpipe soot. Chain errands into single trips.\n3. **Public Transit & Carpooling**: Switching 2 commute days to carpool avoids ~12 kg CO2 weekly.\n4. **Simulate Neighbourhood Impact**: Visit the **What-If Simulator** tab to calculate community-wide soot reductions!`;
         },
       },

@@ -1,29 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { compareRealRoutes } from "@/lib/services/exposure";
+import { readBoundedJson } from "@/lib/utils/api-security";
 
 const MAX_EXPOSURE_BODY_BYTES = 64 * 1024; // 64 KB max
 
 export async function POST(req: NextRequest) {
   try {
-    const contentLength = Number(req.headers.get("content-length") || 0);
-    if (contentLength > MAX_EXPOSURE_BODY_BYTES) {
-      return NextResponse.json(
-        { error: "Payload Too Large: Route comparison payload exceeds limit." },
-        { status: 413 }
-      );
-    }
+    const { data: body, errorResponse } = await readBoundedJson<Record<string, unknown>>(
+      req,
+      MAX_EXPOSURE_BODY_BYTES
+    );
+    if (errorResponse) return errorResponse;
 
-    let body;
-    try {
-      body = await req.json();
-    } catch {
-      return NextResponse.json(
-        { error: "Invalid JSON route request." },
-        { status: 400 }
-      );
-    }
-
-    const { origin, destination, baseAqi, mode, centerLat, centerLng } = body ?? {};
+    const { origin, destination, baseAqi, mode, centerLat, centerLng } = (body as Record<string, unknown>) ?? {};
 
     // Validate inputs
     const cleanOrigin = typeof origin === "string" ? origin.slice(0, 100) : "Current Area";
@@ -34,7 +23,9 @@ export async function POST(req: NextRequest) {
     const safeLng = typeof centerLng === "number" && Number.isFinite(centerLng) && Math.abs(centerLng) <= 180 ? centerLng : 77.209;
 
     const validModes = ["walk_cycle", "transit", "car"] as const;
-    const safeMode = validModes.includes(mode) ? mode : "transit";
+    const safeMode = typeof mode === "string" && (validModes as readonly string[]).includes(mode)
+      ? (mode as "walk_cycle" | "transit" | "car")
+      : "transit";
 
     const result = await compareRealRoutes(
       cleanOrigin,
@@ -46,7 +37,7 @@ export async function POST(req: NextRequest) {
     );
 
     return NextResponse.json(result);
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { error: "Failed to compare routes safely." },
       { status: 500 }

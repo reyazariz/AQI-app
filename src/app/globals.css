@@ -241,10 +241,21 @@ body {
   box-shadow: 0 0 0 3px rgba(156, 203, 238, 0.35);
 }
 
+/* Accessible focus outline for keyboard users */
+:focus-visible {
+  outline: 2px solid var(--navy-blue);
+  outline-offset: 2px;
+}
+
 /* Reduced motion accessibility */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
   .liquid-card,
   .arctic-card,

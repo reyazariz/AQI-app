@@ -4,30 +4,19 @@ import {
   analyzeRoomPhotoWithAi,
   sanitizeRoomInput,
 } from "@/lib/services/indoor-doctor";
+import { readBoundedJson } from "@/lib/utils/api-security";
 
 const MAX_INDOOR_BODY_BYTES = 7 * 1024 * 1024; // 7MB max for base64 photo payloads
 
 export async function POST(req: NextRequest) {
   try {
-    const contentLength = Number(req.headers.get("content-length") || 0);
-    if (contentLength > MAX_INDOOR_BODY_BYTES) {
-      return NextResponse.json(
-        { error: "Payload Too Large: Room diagnostic payload exceeds maximum 7MB limit." },
-        { status: 413 }
-      );
-    }
+    const { data: body, errorResponse } = await readBoundedJson<Record<string, unknown>>(
+      req,
+      MAX_INDOOR_BODY_BYTES
+    );
+    if (errorResponse) return errorResponse;
 
-    let body;
-    try {
-      body = await req.json();
-    } catch {
-      return NextResponse.json(
-        { error: "Invalid JSON request payload." },
-        { status: 400 }
-      );
-    }
-
-    const { roomInput, outdoorAqi, outdoorHumidityPct } = body ?? {};
+    const { roomInput, outdoorAqi, outdoorHumidityPct } = (body as Record<string, unknown>) ?? {};
 
     if (!roomInput || typeof roomInput !== "object") {
       return NextResponse.json(
@@ -36,7 +25,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const sanitized = sanitizeRoomInput(roomInput);
+    const sanitized = sanitizeRoomInput(roomInput as Parameters<typeof sanitizeRoomInput>[0]);
     const safeAqi = typeof outdoorAqi === "number" && Number.isFinite(outdoorAqi) ? outdoorAqi : 120;
     const safeHum = typeof outdoorHumidityPct === "number" && Number.isFinite(outdoorHumidityPct) ? outdoorHumidityPct : null;
 
@@ -57,7 +46,7 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json(result);
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { error: "Failed to run indoor air diagnostic safely." },
       { status: 500 }

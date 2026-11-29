@@ -1,9 +1,21 @@
 import type {
+  AQICategory,
   DailyTrendPoint,
   EnvironmentalDataset,
   HourlyTrendPoint,
 } from "@/types/aeris";
-import { getAQICategory } from "@/lib/utils/aqi";
+
+function resolveAQICategory(aqi: number | null | undefined): AQICategory {
+  if (aqi === null || aqi === undefined || !Number.isFinite(aqi) || aqi < 0) {
+    return "Unavailable";
+  }
+  if (aqi <= 50) return "Good";
+  if (aqi <= 100) return "Moderate";
+  if (aqi <= 150) return "Unhealthy for Sensitive Groups";
+  if (aqi <= 200) return "Unhealthy";
+  if (aqi <= 300) return "Very Unhealthy";
+  return "Hazardous";
+}
 
 export interface CityPreset {
   name: string;
@@ -85,13 +97,9 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
       // Accurate hourly timestamp matching accounting for timezone
       let nowIndex = -1;
       if (curAq.time && hourlyTimes.length > 0) {
+        // Open-Meteo current.time is formatted in the requested timezone (e.g. "2026-11-29T14:00")
         const targetPrefix = String(curAq.time).slice(0, 13);
         nowIndex = hourlyTimes.findIndex((t) => t && t.startsWith(targetPrefix));
-      }
-      if (nowIndex === -1 && hourlyTimes.length > 0) {
-        // Fallback to closest timestamp matching current UTC/ISO hour prefix
-        const currentLocalHour = new Date().toISOString().slice(0, 13);
-        nowIndex = hourlyTimes.findIndex((t) => t && t.startsWith(currentLocalHour));
       }
 
       const rawUsAqi = curAq.us_aqi;
@@ -101,23 +109,43 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
       } else if (nowIndex >= 0 && hourlyAqi[nowIndex] !== null && hourlyAqi[nowIndex] !== undefined && Number.isFinite(Number(hourlyAqi[nowIndex]))) {
         finalAqi = Math.round(Number(hourlyAqi[nowIndex]));
       }
-      // Note: If no reliable timestamp match and rawUsAqi is null, finalAqi remains null. We NEVER invent a number.
 
-      // Build 24h window (past 18h + next 6h forecast)
-      const start24 = Math.max(0, nowIndex - 18);
-      const end24 = Math.min(hourlyTimes.length, start24 + 24);
+      // Build 24h window (past 18h + next 6h forecast) centered around nowIndex when available
+      let start24 = 0;
+      let end24 = 0;
       const hourly24h: HourlyTrendPoint[] = [];
 
-      for (let i = start24; i < end24; i++) {
-        const t = hourlyTimes[i];
-        const valAqi = hourlyAqi[i];
-        hourly24h.push({
-          time: t ? t.slice(11, 16) : `${i}:00`,
-          aqi: valAqi !== null && valAqi !== undefined && Number.isFinite(Number(valAqi)) ? Math.round(Number(valAqi)) : null,
-          pm25: parseSafeMetric(hourlyPm25[i]),
-          pm10: parseSafeMetric(hourlyPm10[i]),
-          isForecast: i > nowIndex,
-        });
+      if (nowIndex >= 0) {
+        start24 = Math.max(0, nowIndex - 18);
+        end24 = Math.min(hourlyTimes.length, start24 + 24);
+        for (let i = start24; i < end24; i++) {
+          const t = hourlyTimes[i];
+          const valAqi = hourlyAqi[i];
+          hourly24h.push({
+            time: t ? t.slice(11, 16) : `${i}:00`,
+            aqi: valAqi !== null && valAqi !== undefined && Number.isFinite(Number(valAqi)) ? Math.round(Number(valAqi)) : null,
+            pm25: parseSafeMetric(hourlyPm25[i]),
+            pm10: parseSafeMetric(hourlyPm10[i]),
+            isForecast: i > nowIndex,
+          });
+        }
+      } else {
+        // If nowIndex === -1 (unable to identify current hour reliably), take the most recent available 24 hours
+        // and clearly mark isForecast as false rather than guessing future/past boundary.
+        const total = hourlyTimes.length;
+        start24 = Math.max(0, total - 24);
+        end24 = total;
+        for (let i = start24; i < end24; i++) {
+          const t = hourlyTimes[i];
+          const valAqi = hourlyAqi[i];
+          hourly24h.push({
+            time: t ? t.slice(11, 16) : `${i}:00`,
+            aqi: valAqi !== null && valAqi !== undefined && Number.isFinite(Number(valAqi)) ? Math.round(Number(valAqi)) : null,
+            pm25: parseSafeMetric(hourlyPm25[i]),
+            pm10: parseSafeMetric(hourlyPm10[i]),
+            isForecast: false,
+          });
+        }
       }
 
       // Compute atmospheric trend from 3 hours ago vs now
@@ -179,7 +207,7 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
         longitude: lng,
         current: {
           aqi: finalAqi,
-          category: getAQICategory(finalAqi),
+          category: resolveAQICategory(finalAqi),
           pm25: parseSafeMetric(curAq.pm2_5),
           pm10: parseSafeMetric(curAq.pm10),
           no2: parseSafeMetric(curAq.nitrogen_dioxide),
@@ -258,7 +286,7 @@ export class DemoEnvironmentalProvider implements EnvironmentalProvider {
       longitude: lng,
       current: {
         aqi: baseAqi,
-        category: getAQICategory(baseAqi),
+        category: resolveAQICategory(baseAqi),
         pm25: basePm25,
         pm10: basePm10,
         no2: isHighSmogCity ? 48.2 : 19.4,

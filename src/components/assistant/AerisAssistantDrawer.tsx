@@ -11,7 +11,6 @@ import {
   Layers,
   Sparkles,
   Search,
-  KeyRound,
   Send,
   Square,
   X,
@@ -112,11 +111,6 @@ export function AerisAssistantDrawer({
     abortRef.current = ctrl;
 
     const loc = env?.locationName ?? profile.locationName;
-    const aqi = env?.current.aqi ?? "unavailable";
-
-    const systemText = `You are IRIS AI, an intelligent clean-air companion.
-Location: ${loc}, Current AQI: ${aqi} (${env?.current.category ?? "unknown"}), PM2.5: ${env?.current.pm25 ?? "N/A"} µg/m³.
-Provide a concise, direct, and actionable answer under 180 words using markdown.`;
 
     // Route all custom question streaming securely through server endpoint /api/chat
     setStatusNote("Querying IRIS Assistant…");
@@ -280,9 +274,15 @@ Provide a concise, direct, and actionable answer under 180 words using markdown.
       <div
         className="fixed inset-0 bg-[#102A43]/30 backdrop-blur-xs"
         onClick={onClose}
+        aria-hidden="true"
       />
 
-      <aside className="relative z-10 w-full max-w-lg liquid-glass-floating border-l border-[#D9E8F5] flex flex-col h-full shadow-2xl">
+      <aside
+        className="relative z-10 w-full max-w-lg liquid-glass-floating border-l border-[#D9E8F5] flex flex-col h-full shadow-2xl"
+        role="dialog"
+        aria-modal="true"
+        aria-label="IRIS Assistant and Knowledge Base"
+      >
         {/* Top Header */}
         <div className="px-5 py-4 border-b border-[#D9E8F5] flex items-center justify-between gap-3 shrink-0 bg-white/75">
           <div className="flex items-center gap-2.5">

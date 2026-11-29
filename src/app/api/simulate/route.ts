@@ -1,27 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runWhatIfSimulation, sanitizeSimulationParams } from "@/lib/services/simulator";
+import { readBoundedJson } from "@/lib/utils/api-security";
 
 const MAX_SIM_BODY_BYTES = 32 * 1024; // 32 KB max
 
 export async function POST(req: NextRequest) {
   try {
-    const contentLength = Number(req.headers.get("content-length") || 0);
-    if (contentLength > MAX_SIM_BODY_BYTES) {
-      return NextResponse.json(
-        { error: "Payload Too Large: Simulation request exceeds 32 KB limit." },
-        { status: 413 }
-      );
-    }
-
-    let params;
-    try {
-      params = await req.json();
-    } catch {
-      return NextResponse.json(
-        { error: "Invalid JSON simulation request." },
-        { status: 400 }
-      );
-    }
+    const { data: params, errorResponse } = await readBoundedJson<Record<string, unknown>>(
+      req,
+      MAX_SIM_BODY_BYTES
+    );
+    if (errorResponse) return errorResponse;
 
     if (!params || typeof params !== "object") {
       return NextResponse.json(
@@ -34,7 +23,7 @@ export async function POST(req: NextRequest) {
     const result = runWhatIfSimulation(sanitized);
 
     return NextResponse.json(result);
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { error: "Failed to run simulation safely." },
       { status: 500 }

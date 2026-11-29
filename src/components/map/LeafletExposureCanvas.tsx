@@ -119,7 +119,7 @@ export default function MapCanvas({
         canvas.width,
         canvas.height,
         panOffset.x,
-        panOffsetY(canvas)
+        panOffset.y
       );
       const dist = Math.hypot(pt.x - mouseX, pt.y - mouseY);
       if (dist <= 18) {
@@ -132,15 +132,11 @@ export default function MapCanvas({
 
   const handleMouseUp = () => setIsDragging(false);
 
-  const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleClick = () => {
     if (hoveredStation && onSelectStation) {
       onSelectStation(hoveredStation);
     }
   };
-
-  function panOffsetY(canvas: HTMLCanvasElement) {
-    return panOffset.y;
-  }
 
   // Render canvas loop
   useEffect(() => {
@@ -166,7 +162,7 @@ export default function MapCanvas({
     const drawOverlays = () => {
       // 1. Draw Green Spaces
       if (activeLayer === "all" || activeLayer === "hotspots") {
-        greenSpaces.forEach((gs, i) => {
+        greenSpaces.forEach((gs) => {
           const lat = centerLat + (gs.y - 50) * 0.0008;
           const lng = centerLng + (gs.x - 50) * 0.001;
           const { x, y } = proj(lat, lng);
@@ -187,7 +183,7 @@ export default function MapCanvas({
 
       // 2. Draw Hotspots
       if (activeLayer === "all" || activeLayer === "hotspots") {
-        hotspots.forEach((hs, i) => {
+        hotspots.forEach((hs) => {
           const lat = centerLat + (hs.y - 50) * 0.0007;
           const lng = centerLng + (hs.x - 50) * 0.0009;
           const { x, y } = proj(lat, lng);
@@ -403,6 +399,7 @@ export default function MapCanvas({
           onClick={handleZoomIn}
           className="p-1.5 rounded-lg text-[#102A43] hover:bg-[#DCEEFF] transition-colors"
           title="Zoom In"
+          aria-label="Zoom In"
         >
           <ZoomIn className="w-4 h-4" />
         </button>
@@ -410,6 +407,7 @@ export default function MapCanvas({
           onClick={handleZoomOut}
           className="p-1.5 rounded-lg text-[#102A43] hover:bg-[#DCEEFF] transition-colors"
           title="Zoom Out"
+          aria-label="Zoom Out"
         >
           <ZoomOut className="w-4 h-4" />
         </button>
@@ -418,6 +416,7 @@ export default function MapCanvas({
           onClick={handleResetView}
           className="p-1.5 rounded-lg text-[#102A43] hover:bg-[#DCEEFF] transition-colors"
           title="Reset View"
+          aria-label="Reset Map View"
         >
           <RotateCcw className="w-4 h-4" />
         </button>
@@ -425,11 +424,12 @@ export default function MapCanvas({
 
       {/* Layer Visibility Toggle */}
       <div className="absolute bottom-3 left-3 flex items-center gap-1 bg-white/90 backdrop-blur-md p-1 rounded-xl border border-[#D9E8F5] shadow-md z-10 text-[11px] font-medium">
-        <Layers className="w-3.5 h-3.5 text-[#17365D] ml-1.5 mr-0.5" />
+        <Layers className="w-3.5 h-3.5 text-[#17365D] ml-1.5 mr-0.5" aria-hidden="true" />
         {(["all", "routes", "stations", "hotspots"] as const).map((layer) => (
           <button
             key={layer}
             onClick={() => setActiveLayer(layer)}
+            aria-label={`Show ${layer} layer`}
             className={`px-2.5 py-1 rounded-lg capitalize transition-colors ${
               activeLayer === layer
                 ? "bg-[#17365D] text-white font-semibold"

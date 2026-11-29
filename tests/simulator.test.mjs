@@ -84,3 +84,21 @@ test("Simulator non-overlapping displacement model prevents double-counting mode
   assert.ok(combined.co2AvoidedKgPerWeek <= baselineTransport * 0.85 + 1);
   assert.ok(combined.modifiedCo2KgPerWeek >= baselineTransport * 0.15 - 1);
 });
+
+test("Simulator sanitizes NaN and Infinity parameters to safe fallbacks", () => {
+  const sanitized = sanitizeSimulationParams({
+    householdsCount: NaN,
+    carpoolAdoptionPct: Infinity,
+    transitSwitchPct: -Infinity,
+    idlingReductionMinutesPerDay: "invalid",
+  });
+
+  assert.equal(sanitized.householdsCount, 100);
+  assert.equal(sanitized.carpoolAdoptionPct, 0);
+  assert.equal(sanitized.transitSwitchPct, 0);
+  assert.equal(sanitized.idlingReductionMinutesPerDay, 0);
+
+  const res = runWhatIfSimulation(sanitized);
+  assert.ok(Number.isFinite(res.baselineCo2KgPerWeek));
+  assert.ok(Number.isFinite(res.modifiedCo2KgPerWeek));
+});

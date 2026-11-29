@@ -270,8 +270,14 @@ export function AerisShell({
           <div
             className="fixed inset-0 bg-[#102A43]/30 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
+            aria-hidden="true"
           />
-          <aside className="relative w-72 max-w-[85vw] liquid-glass-floating border-r border-[#D9E8F5] flex flex-col h-full z-10">
+          <aside
+            className="relative w-72 max-w-[85vw] liquid-glass-floating border-r border-[#D9E8F5] flex flex-col h-full z-10"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile Navigation Menu"
+          >
             <div className="px-5 py-4 border-b border-[#D9E8F5] flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-[#DCEEFF] flex items-center justify-center">
@@ -359,6 +365,7 @@ export function AerisShell({
                 disabled={locatingGps}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium liquid-btn-secondary disabled:opacity-60 shadow-xs"
                 title="Detect my real current GPS location"
+                aria-label="Use current location"
               >
                 <LocateFixed
                   className={`w-3.5 h-3.5 text-[#17365D] ${locatingGps ? "animate-spin" : ""}`}
