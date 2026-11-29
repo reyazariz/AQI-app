@@ -5,8 +5,18 @@ import {
   sanitizeRoomInput,
 } from "@/lib/services/indoor-doctor";
 
+const MAX_INDOOR_BODY_BYTES = 7 * 1024 * 1024; // 7MB max for base64 photo payloads
+
 export async function POST(req: NextRequest) {
   try {
+    const contentLength = Number(req.headers.get("content-length") || 0);
+    if (contentLength > MAX_INDOOR_BODY_BYTES) {
+      return NextResponse.json(
+        { error: "Payload Too Large: Room diagnostic payload exceeds maximum 7MB limit." },
+        { status: 413 }
+      );
+    }
+
     let body;
     try {
       body = await req.json();

@@ -2,8 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { generateIrisAssistantReply } from "@/lib/services/chat";
 
 // In-memory rate limiting map: ip -> { count, expiresAt }
+// Note: In single-instance Node.js deployments this provides local defense against rapid flooding.
+// For distributed production architectures, replace with Redis or an edge API gateway rate limiter.
 const rateLimitMap = new Map<string, { count: number; expiresAt: number }>();
 const MAX_REQUESTS_PER_MINUTE = 30;
+const MAX_BODY_BYTES = 128 * 1024; // 128 KB max payload size for assistant requests
 
 function checkRateLimit(ip: string): boolean {
   const now = Date.now();
@@ -24,7 +27,7 @@ function checkRateLimit(ip: string): boolean {
 
 export async function POST(req: NextRequest) {
   try {
-    // 1. IP rate limiting
+    // 1. IP rate limiting (best-effort client IP extraction)
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "anonymous-client";
     if (!checkRateLimit(ip)) {
       return NextResponse.json(
@@ -33,7 +36,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 2. Payload size & parsing
+    // 2. Enforce request body size limit before JSON parsing
+    const contentLength = Number(req.headers.get("content-length") || 0);
+    if (contentLength > MAX_BODY_BYTES) {
+      return NextResponse.json(
+        { error: "Payload Too Large: Request exceeds maximum allowed size (128 KB)." },
+        { status: 413 }
+      );
+    }
+
     let body;
     try {
       body = await req.json();
@@ -44,7 +55,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { message, env, profile, history, apiKey, provider, stream } = body ?? {};
+    const { message, env, profile, history, stream } = body ?? {};
 
     // 3. Strict validation
     if (!message || typeof message !== "string" || !message.trim()) {
@@ -82,13 +93,9 @@ export async function POST(req: NextRequest) {
         }))
       : [];
 
-    const effectiveProvider = provider === "openai" ? "openai" : "gemini";
-    // Sanitize user-provided key if provided
-    const safeUserKey = typeof apiKey === "string" && apiKey.trim().length > 10 ? apiKey.trim() : undefined;
-
     // 4. Handle streaming mode if requested by client (server-side proxy for Gemini)
-    if (stream && effectiveProvider === "gemini") {
-      const serverKey = safeUserKey || process.env.GEMINI_API_KEY;
+    if (stream) {
+      const serverKey = process.env.GEMINI_API_KEY;
       if (serverKey) {
         const loc = env.locationName || profile.locationName || "Local Area";
         const aqi = env.current.aqi;
@@ -96,14 +103,18 @@ export async function POST(req: NextRequest) {
 Location: ${loc}, Current AQI: ${aqi} (${env.current.category || "unknown"}), PM2.5: ${env.current.pm25 ?? "N/A"} µg/m³.
 Provide a concise, direct, and actionable answer under 180 words using markdown.`;
 
-        const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-2.0-flash"];
+        const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
         
         for (const model of models) {
           try {
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(serverKey)}`;
+            const ctrl = new AbortController();
+            const timeoutId = setTimeout(() => ctrl.abort(), 10000); // 10s timeout
+
             const upstreamRes = await fetch(url, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
+              signal: ctrl.signal,
               body: JSON.stringify({
                 systemInstruction: { parts: [{ text: systemText }] },
                 contents: [
@@ -116,6 +127,7 @@ Provide a concise, direct, and actionable answer under 180 words using markdown.
                 generationConfig: { temperature: 0.5, maxOutputTokens: 600, thinkingConfig: { thinkingBudget: 0 } },
               }),
             });
+            clearTimeout(timeoutId);
 
             if (upstreamRes.ok && upstreamRes.body) {
               return new Response(upstreamRes.body, {
@@ -133,14 +145,12 @@ Provide a concise, direct, and actionable answer under 180 words using markdown.
       }
     }
 
-    // 5. Standard complete reply via secure service
+    // 5. Standard complete reply via secure service using server environment credentials
     const result = await generateIrisAssistantReply(
       message.slice(0, 1500),
       env,
       profile,
-      safeHistory,
-      safeUserKey,
-      effectiveProvider
+      safeHistory
     );
 
     return NextResponse.json(result);

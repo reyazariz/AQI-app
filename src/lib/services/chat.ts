@@ -11,11 +11,9 @@ export async function generateIrisAssistantReply(
   userMessage: string,
   env: EnvironmentalDataset,
   profile: HouseholdProfile,
-  history: { role: "user" | "assistant"; content: string }[],
-  userApiKey?: string,
-  provider: "gemini" | "openai" = "gemini"
+  history: { role: "user" | "assistant"; content: string }[] = []
 ): Promise<AssistantReply> {
-  // ── Instant Knowledge Interception (0ms latency, 100% accurate) ───────────
+  // ── Deterministic Clean-Air Knowledge Catalog (Instant response without external API) ──
   const instantAnswer = getInstantLocalAnswer(userMessage, env, profile);
   if (instantAnswer) {
     return {
@@ -24,10 +22,12 @@ export async function generateIrisAssistantReply(
       usedLlm: false,
     };
   }
-  // Prioritize user-supplied key, then server env variable
-  const geminiKey = userApiKey?.trim() || process.env.GEMINI_API_KEY || "";
-  const openaiKey = userApiKey?.trim() || process.env.OPENAI_API_KEY || "";
-  const effectiveKey = provider === "openai" ? openaiKey : geminiKey;
+
+  // Server-only model key resolution
+  const geminiKey = process.env.GEMINI_API_KEY || "";
+  const openaiKey = process.env.OPENAI_API_KEY || "";
+  const effectiveKey = geminiKey || openaiKey;
+  const provider = geminiKey ? "gemini" : openaiKey ? "openai" : "none";
 
   const sourceLine = `${env.current.sourceName} (${
     env.current.isDemoData ? "Demo fallback" : "Live"

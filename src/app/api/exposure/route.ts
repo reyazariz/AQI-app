@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { compareRealRoutes } from "@/lib/services/exposure";
 
+const MAX_EXPOSURE_BODY_BYTES = 64 * 1024; // 64 KB max
+
 export async function POST(req: NextRequest) {
   try {
+    const contentLength = Number(req.headers.get("content-length") || 0);
+    if (contentLength > MAX_EXPOSURE_BODY_BYTES) {
+      return NextResponse.json(
+        { error: "Payload Too Large: Route comparison payload exceeds limit." },
+        { status: 413 }
+      );
+    }
+
     let body;
     try {
       body = await req.json();

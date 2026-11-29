@@ -35,8 +35,6 @@ import { AerisAssistantDrawer } from "@/components/assistant/AerisAssistantDrawe
 
 const CACHE_KEY_ENV = "iris_cached_env_v1";
 const CACHE_KEY_PROFILE = "iris_profile_v1";
-const CACHE_KEY_API = "iris_api_key_v1";
-const CACHE_KEY_PROVIDER = "iris_api_provider_v1";
 const CACHE_KEY_COMMUNITY_REPORTS = "iris_community_reports_v1";
 const CACHE_KEY_COMMUNITY_CHALLENGES = "iris_community_challenges_v1";
 const CACHE_KEY_FAMILY_ACTIVITIES = "iris_family_activities_v1";
@@ -60,9 +58,6 @@ export default function IrisHomePage() {
   const [offlineMode, setOfflineMode] = useState<boolean>(false);
   const [assistantOpen, setAssistantOpen] = useState<boolean>(false);
 
-  const [apiKey, setApiKey] = useState<string>("");
-  const [apiProvider, setApiProvider] = useState<"gemini" | "openai">("gemini");
-
   const [profile, setProfile] = useState<HouseholdProfile>(
     DEFAULT_HOUSEHOLD_PROFILE
   );
@@ -81,10 +76,14 @@ export default function IrisHomePage() {
     INITIAL_FAMILY_ACTIVITIES
   );
 
-  // Hydrate cached profile & API config on mount
+  // Hydrate cached profile on mount and clean up legacy localStorage keys
   useEffect(() => {
     const timer = setTimeout(() => {
       try {
+        // Clean up legacy client-side API key from localStorage if present
+        localStorage.removeItem("iris_api_key_v1");
+        localStorage.removeItem("iris_api_provider_v1");
+
         const savedProfile = localStorage.getItem(CACHE_KEY_PROFILE);
         if (savedProfile) {
           const parsed = JSON.parse(savedProfile) as HouseholdProfile;
@@ -94,12 +93,6 @@ export default function IrisHomePage() {
             lat: parsed.latitude,
             lng: parsed.longitude,
           });
-        }
-        const savedKey = localStorage.getItem(CACHE_KEY_API);
-        if (savedKey) setApiKey(savedKey);
-        const savedProvider = localStorage.getItem(CACHE_KEY_PROVIDER);
-        if (savedProvider === "openai" || savedProvider === "gemini") {
-          setApiProvider(savedProvider);
         }
 
         // Hydrate persisted family activities and members
@@ -261,24 +254,6 @@ export default function IrisHomePage() {
     );
   };
 
-  const handleSaveApiConfig = (
-    key: string,
-    provider: "gemini" | "openai"
-  ) => {
-    setApiKey(key);
-    setApiProvider(provider);
-    try {
-      if (key) {
-        localStorage.setItem(CACHE_KEY_API, key);
-      } else {
-        localStorage.removeItem(CACHE_KEY_API);
-      }
-      localStorage.setItem(CACHE_KEY_PROVIDER, provider);
-    } catch {
-      // ignore
-    }
-  };
-
   const handleLogFamilyActivity = (
     act: Omit<FamilyActivity, "id" | "loggedAt">
   ) => {
@@ -418,9 +393,6 @@ export default function IrisHomePage() {
               offlineMode={offlineMode}
               onToggleOffline={() => setOfflineMode((v) => !v)}
               onResetDemo={handleResetDemo}
-              apiKey={apiKey}
-              apiProvider={apiProvider}
-              onSaveApiConfig={handleSaveApiConfig}
             />
           )}
         </motion.div>
@@ -431,9 +403,6 @@ export default function IrisHomePage() {
         onClose={() => setAssistantOpen(false)}
         env={env}
         profile={profile}
-        apiKey={apiKey}
-        apiProvider={apiProvider}
-        onSaveApiConfig={handleSaveApiConfig}
       />
     </AerisShell>
     </MotionConfig>

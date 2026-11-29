@@ -34,9 +34,6 @@ interface AerisAssistantDrawerProps {
   onClose: () => void;
   env: EnvironmentalDataset | null;
   profile: HouseholdProfile;
-  apiKey: string;
-  apiProvider: "gemini" | "openai";
-  onSaveApiConfig: (key: string, provider: "gemini" | "openai") => void;
 }
 
 interface AnswerEntry {
@@ -64,9 +61,6 @@ export function AerisAssistantDrawer({
   onClose,
   env,
   profile,
-  apiKey,
-  apiProvider,
-  onSaveApiConfig,
 }: AerisAssistantDrawerProps) {
   const [selectedCategory, setSelectedCategory] = useState<QACategory | null>(null);
   const [activeEntry, setActiveEntry] = useState<AnswerEntry | null>(null);
@@ -79,10 +73,6 @@ export function AerisAssistantDrawer({
   const [aiStreamingText, setAiStreamingText] = useState("");
   const [statusNote, setStatusNote] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
-
-  const [showKeyPanel, setShowKeyPanel] = useState(false);
-  const [draftKey, setDraftKey] = useState(apiKey);
-  const [draftProvider, setDraftProvider] = useState<"gemini" | "openai">(apiProvider);
 
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -143,8 +133,6 @@ Provide a concise, direct, and actionable answer under 180 words using markdown.
             role: h.isCustom ? ("user" as const) : ("assistant" as const),
             content: h.answer || h.question,
           })),
-          apiKey: apiKey || undefined,
-          provider: apiProvider,
           stream: true,
         }),
       });
@@ -186,7 +174,7 @@ Provide a concise, direct, and actionable answer under 180 words using markdown.
             question: trimmed,
             categoryName: "Custom AI Inquiry",
             answer: accumulated.trim(),
-            source: `${apiProvider === "gemini" ? "Gemini Flash (Secure Proxy)" : "IRIS AI"} • ${loc}`,
+            source: `IRIS Clean-Air Intelligence • ${loc}`,
             timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
             isCustom: true,
           };
@@ -236,8 +224,6 @@ Provide a concise, direct, and actionable answer under 180 words using markdown.
           env,
           profile,
           history: [],
-          apiKey: "",
-          provider: "gemini",
         }),
       });
       const data = await res.json();
@@ -262,7 +248,7 @@ Provide a concise, direct, and actionable answer under 180 words using markdown.
     setStatusNote("");
     setAiStreamingText("");
     setCustomInput("");
-  }, [customInput, sendingAi, env, profile, apiKey, apiProvider]);
+  }, [customInput, sendingAi, env, profile, historyEntries]);
 
   const handleCancelAi = () => {
     abortRef.current?.abort();
@@ -315,21 +301,6 @@ Provide a concise, direct, and actionable answer under 180 words using markdown.
 
           <div className="flex items-center gap-1.5">
             <button
-              onClick={() => {
-                setDraftKey(apiKey);
-                setDraftProvider(apiProvider);
-                setShowKeyPanel((v) => !v);
-              }}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-colors ${
-                apiKey
-                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                  : "bg-[#DCEEFF] text-[#17365D] border-[#9CCBEE]"
-              }`}
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-              {apiKey ? "API Key Connected" : "Connect Key"}
-            </button>
-            <button
               onClick={onClose}
               className="p-1.5 rounded-xl text-[#64748B] hover:text-[#102A43] hover:bg-[#EDF2F7]"
               aria-label="Close assistant"
@@ -338,61 +309,6 @@ Provide a concise, direct, and actionable answer under 180 words using markdown.
             </button>
           </div>
         </div>
-
-        {/* API Key Panel */}
-        {showKeyPanel && (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              onSaveApiConfig(draftKey.trim(), draftProvider);
-              setShowKeyPanel(false);
-            }}
-            className="p-4 bg-[#EDF2F7]/90 border-b border-[#D9E8F5] space-y-2.5 text-xs shrink-0"
-          >
-            <div className="font-semibold text-[#102A43] flex items-center gap-1.5">
-              <KeyRound className="w-3.5 h-3.5 text-[#17365D]" />
-              API Key for Custom Question Assistant
-            </div>
-            <div className="flex gap-2">
-              <select
-                value={draftProvider}
-                onChange={(e) => setDraftProvider(e.target.value as "gemini" | "openai")}
-                className="rounded-xl liquid-input px-2.5 py-2 text-xs shrink-0"
-              >
-                <option value="gemini">Gemini</option>
-                <option value="openai">OpenAI</option>
-              </select>
-              <input
-                type="password"
-                value={draftKey}
-                onChange={(e) => setDraftKey(e.target.value)}
-                placeholder="Paste API Key here..."
-                className="flex-1 rounded-xl liquid-input px-3 py-2 text-xs"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              {apiKey && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSaveApiConfig("", draftProvider);
-                    setDraftKey("");
-                    setShowKeyPanel(false);
-                  }}
-                  className="px-3 py-1.5 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-medium"
-                >
-                  Disconnect
-                </button>
-              )}
-              <button
-                type="submit"
-                className="px-3.5 py-1.5 rounded-xl liquid-btn-primary font-semibold text-xs"
-              >
-                Save Key
-              </button>
-            </div>
-          </form>
-        )}
 
         {/* Navigation Strip */}
         <div className="px-5 py-2.5 bg-[#EDF2F7]/80 border-b border-[#D9E8F5] flex items-center justify-between gap-2 shrink-0">
@@ -584,7 +500,7 @@ Provide a concise, direct, and actionable answer under 180 words using markdown.
                   Ask Any Custom Clean-Air Question
                 </div>
                 <p className="text-xs text-[#64748B] leading-relaxed">
-                  Type a custom question below. With a connected Gemini or OpenAI API key, IRIS streams live tailored guidance; otherwise it uses built-in local intelligence.
+                  Type a custom question below. IRIS provides tailored guidance with zero external latency using built-in local intelligence, or via secure server-side models when configured.
                 </p>
               </div>
 

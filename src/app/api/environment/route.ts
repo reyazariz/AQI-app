@@ -17,9 +17,9 @@ export async function GET(req: NextRequest) {
 
     const data = await getEnvironmentalData(location, lat, lng);
     return NextResponse.json(data);
-  } catch (error) {
+  } catch {
     return NextResponse.json(
-      { error: "Failed to retrieve environmental data", details: String(error) },
+      { error: "Failed to retrieve environmental telemetry safely." },
       { status: 500 }
     );
   }

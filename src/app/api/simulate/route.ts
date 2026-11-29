@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { runWhatIfSimulation, sanitizeSimulationParams } from "@/lib/services/simulator";
 
+const MAX_SIM_BODY_BYTES = 32 * 1024; // 32 KB max
+
 export async function POST(req: NextRequest) {
   try {
+    const contentLength = Number(req.headers.get("content-length") || 0);
+    if (contentLength > MAX_SIM_BODY_BYTES) {
+      return NextResponse.json(
+        { error: "Payload Too Large: Simulation request exceeds 32 KB limit." },
+        { status: 413 }
+      );
+    }
+
     let params;
     try {
       params = await req.json();

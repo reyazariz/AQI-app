@@ -1,136 +1,68 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import {
-  CheckCircle2,
   Database,
-  Eye,
-  EyeOff,
   KeyRound,
   RefreshCw,
+  Server,
   Settings,
+  ShieldCheck,
 } from "lucide-react";
 
 interface SettingsViewProps {
   offlineMode: boolean;
   onToggleOffline: () => void;
   onResetDemo: () => void;
-  apiKey: string;
-  apiProvider: "gemini" | "openai";
-  onSaveApiConfig: (key: string, provider: "gemini" | "openai") => void;
 }
 
 export function SettingsView({
   offlineMode,
   onToggleOffline,
   onResetDemo,
-  apiKey,
-  apiProvider,
-  onSaveApiConfig,
 }: SettingsViewProps) {
-  const [draftKey, setDraftKey] = useState(apiKey);
-  const [draftProvider, setDraftProvider] = useState<"gemini" | "openai">(
-    apiProvider
-  );
-  const [showKey, setShowKey] = useState(false);
-  const [savedNotice, setSavedNotice] = useState(false);
-
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSaveApiConfig(draftKey.trim(), draftProvider);
-    setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 3000);
-  };
-
   return (
     <div className="space-y-6">
       <div className="liquid-glass rounded-2xl p-6 space-y-6">
         <div className="flex items-center gap-2 text-[#17365D] text-xs font-semibold uppercase tracking-wider">
           <Settings className="w-4 h-4" />
-          IRIS Platform Settings &amp; API Connections
+          IRIS Platform Settings &amp; Server Architecture
         </div>
 
-        {/* Interactive API Key Connection Card */}
-        <form
-          onSubmit={handleSave}
-          className="rounded-2xl arctic-surface p-5 space-y-4"
-        >
+        {/* Server-Side Credentials Card */}
+        <div className="rounded-2xl arctic-surface p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-sm font-semibold text-[#102A43]">
-              <KeyRound className="w-4 h-4 text-[#17365D]" />
-              Connect AI Assistant API Key
+              <Server className="w-4 h-4 text-[#17365D]" />
+              Secure Server-Side AI Intelligence
             </div>
-            {apiKey ? (
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                Connected ({apiProvider === "gemini" ? "Gemini" : "OpenAI"})
-              </span>
-            ) : (
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                Using Built-in Context Mode
-              </span>
-            )}
+            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Environment Secured
+            </span>
           </div>
 
-          <p className="text-xs text-[#64748B]">
-            Paste your Google Gemini or OpenAI API key to power custom inquiries
-            in <strong>IRIS Assistant</strong>. Your key is stored only in your
-            browser&apos;s local storage and is never exposed in logs.
+          <p className="text-xs text-[#64748B] leading-relaxed">
+            In accordance with zero-trust application security standards, API credentials for Google Gemini (and optional OpenAI) are managed <strong>strictly on the server</strong> via environment variables (<code className="px-1.5 py-0.5 rounded bg-[#EDF2F7] text-[#102A43] font-mono text-[11px]">.env.local</code>). Client browsers never store or transmit secret API keys.
           </p>
 
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-            <select
-              value={draftProvider}
-              onChange={(e) =>
-                setDraftProvider(e.target.value as "gemini" | "openai")
-              }
-              className="sm:col-span-3 rounded-xl liquid-input px-3 py-2.5 text-sm"
-              aria-label="AI Provider"
-            >
-              <option value="gemini">Google Gemini</option>
-              <option value="openai">OpenAI</option>
-            </select>
-
-            <div className="sm:col-span-7 relative">
-              <input
-                type={showKey ? "text" : "password"}
-                value={draftKey}
-                onChange={(e) => setDraftKey(e.target.value)}
-                placeholder={
-                  draftProvider === "gemini"
-                    ? "Enter Gemini API Key (AIza...)"
-                    : "Enter OpenAI API Key (sk-...)"
-                }
-                className="w-full rounded-xl liquid-input px-3.5 py-2.5 pr-10 text-sm"
-              />
-              <button
-                type="button"
-                onClick={() => setShowKey((v) => !v)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#102A43]"
-                aria-label="Toggle API key visibility"
-              >
-                {showKey ? (
-                  <EyeOff className="w-4 h-4" />
-                ) : (
-                  <Eye className="w-4 h-4" />
-                )}
-              </button>
+          <div className="rounded-xl bg-[#F8FAFD] border border-[#D9E8F5] p-3 text-xs space-y-2">
+            <div className="font-semibold text-[#102A43] flex items-center gap-1.5">
+              <KeyRound className="w-3.5 h-3.5 text-[#17365D]" />
+              Configuring Upstream Model Keys (Server-Side)
             </div>
-
-            <button
-              type="submit"
-              className="sm:col-span-2 rounded-xl liquid-btn-primary font-semibold text-sm px-4 py-2.5"
-            >
-              Save Key
-            </button>
+            <p className="text-[#64748B]">
+              To enable streaming AI vision and reasoning, define the keys in your server host environment:
+            </p>
+            <div className="bg-[#102A43] text-[#DCEEFF] font-mono text-[11px] p-2.5 rounded-lg select-all overflow-x-auto">
+              <div>GEMINI_API_KEY=your_gemini_api_key_here</div>
+              <div>OPENAI_API_KEY=your_openai_api_key_here  # optional</div>
+            </div>
+            <p className="text-[11px] text-[#64748B]">
+              When unconfigured, IRIS Assistant automatically operates in <strong>Built-in Offline Intelligence</strong> mode, answering health, ventilation, travel, and purifier questions instantly with zero external network dependencies.
+            </p>
           </div>
-
-          {savedNotice && (
-            <div className="flex items-center gap-2 text-xs font-medium text-emerald-700">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              API key saved locally! Open IRIS Assistant to start querying.
-            </div>
-          )}
-        </form>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="rounded-xl arctic-surface p-4 space-y-2">
@@ -139,8 +71,8 @@ export function SettingsView({
               Live Environmental &amp; Map Sources
             </div>
             <p className="text-xs text-[#64748B] leading-relaxed">
-              Live air quality &amp; weather data is fetched from{" "}
-              <strong className="text-[#102A43]">Open-Meteo</strong> (no key required), geocoding via{" "}
+              Live atmospheric telemetry is retrieved from{" "}
+              <strong className="text-[#102A43]">Open-Meteo</strong> (Copernicus CAMS &amp; NOAA GFS models), geocoding via{" "}
               <strong className="text-[#102A43]">Nominatim / Open-Meteo</strong>, and map tiles &amp;
               routing via <strong className="text-[#102A43]">OpenStreetMap + OSRM</strong>.
             </p>

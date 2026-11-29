@@ -89,13 +89,9 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
         nowIndex = hourlyTimes.findIndex((t) => t && t.startsWith(targetPrefix));
       }
       if (nowIndex === -1 && hourlyTimes.length > 0) {
-        // Fallback to closest timestamp matching current local ISO string
+        // Fallback to closest timestamp matching current UTC/ISO hour prefix
         const currentLocalHour = new Date().toISOString().slice(0, 13);
         nowIndex = hourlyTimes.findIndex((t) => t && t.startsWith(currentLocalHour));
-      }
-      // If still -1, default to the middle of the available dataset rather than blindly picking index 0
-      if (nowIndex === -1) {
-        nowIndex = Math.floor(hourlyTimes.length / 2);
       }
 
       const rawUsAqi = curAq.us_aqi;
@@ -105,6 +101,7 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
       } else if (nowIndex >= 0 && hourlyAqi[nowIndex] !== null && hourlyAqi[nowIndex] !== undefined && Number.isFinite(Number(hourlyAqi[nowIndex]))) {
         finalAqi = Math.round(Number(hourlyAqi[nowIndex]));
       }
+      // Note: If no reliable timestamp match and rawUsAqi is null, finalAqi remains null. We NEVER invent a number.
 
       // Build 24h window (past 18h + next 6h forecast)
       const start24 = Math.max(0, nowIndex - 18);

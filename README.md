@@ -77,10 +77,10 @@ The platform distinguishes itself by strictly separating:
 
 ## Security Hardening
 
-- **Zero Client-Side Key Exposure:** All Google Gemini requests are routed through the server-side API `/api/chat` with SSE streaming. Browser network calls never include API keys in query parameters or headers.
-- **In-Memory Rate Limiting:** `/api/chat` enforces IP-level request limiting (30 requests/minute) to mitigate Denial-of-Service and key abuse.
-- **Strict Input Validation:** All API routes validate payload shapes, string length limits (max 2,000 characters), and clamp numerical parameters to valid physical ranges.
-- **Sanitized Error Responses:** Internal stack traces and raw upstream credential exceptions are caught and replaced with sanitized user-facing error messages.
+- **Zero Client-Side Key Exposure:** All Google Gemini requests are handled strictly server-side (`/api/chat`, `/api/indoor`). Browser network calls never include API keys in query parameters, headers, or body payloads. No secrets are stored in `localStorage`.
+- **Request Body Size Limits & Input Sanitization:** All API routes enforce maximum body size bounds (e.g. 128 KB for chat, 7 MB for photo vision payloads) and validate input shapes prior to processing.
+- **Upstream Timeouts & Sanitized Error Responses:** Outbound calls to upstream providers (Gemini, Open-Meteo, OSRM) enforce strict AbortController timeouts (8–10s) and catch all exceptions, preventing internal traces and raw upstream errors from leaking to users.
+- **In-Memory Rate Limiting:** `/api/chat` enforces single-instance IP-level rate limiting (30 requests/minute) to mitigate flood abuse. (Note: For distributed multi-region deployments, an external store like Redis is recommended).
 
 ---
 
