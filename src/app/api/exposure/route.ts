@@ -3,29 +3,42 @@ import { compareRealRoutes } from "@/lib/services/exposure";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { origin, destination, baseAqi, mode, centerLat, centerLng } = body ?? {};
-
-    if (typeof baseAqi !== "number") {
+    let body;
+    try {
+      body = await req.json();
+    } catch {
       return NextResponse.json(
-        { error: "baseAqi is required for route exposure estimation." },
+        { error: "Invalid JSON route request." },
         { status: 400 }
       );
     }
 
+    const { origin, destination, baseAqi, mode, centerLat, centerLng } = body ?? {};
+
+    // Validate inputs
+    const cleanOrigin = typeof origin === "string" ? origin.slice(0, 100) : "Current Area";
+    const cleanDest = typeof destination === "string" ? destination.slice(0, 100) : "City Center";
+
+    const safeAqi = typeof baseAqi === "number" && Number.isFinite(baseAqi) ? Math.max(1, Math.min(600, baseAqi)) : 100;
+    const safeLat = typeof centerLat === "number" && Number.isFinite(centerLat) && Math.abs(centerLat) <= 90 ? centerLat : 28.6139;
+    const safeLng = typeof centerLng === "number" && Number.isFinite(centerLng) && Math.abs(centerLng) <= 180 ? centerLng : 77.209;
+
+    const validModes = ["walk_cycle", "transit", "car"] as const;
+    const safeMode = validModes.includes(mode) ? mode : "transit";
+
     const result = await compareRealRoutes(
-      String(origin ?? "Current Area"),
-      String(destination ?? "City Center"),
-      typeof centerLat === "number" ? centerLat : 28.6139,
-      typeof centerLng === "number" ? centerLng : 77.209,
-      baseAqi,
-      mode === "walk_cycle" || mode === "transit" || mode === "car" ? mode : "transit"
+      cleanOrigin,
+      cleanDest,
+      safeLat,
+      safeLng,
+      safeAqi,
+      safeMode
     );
 
     return NextResponse.json(result);
   } catch (error) {
     return NextResponse.json(
-      { error: "Failed to compare routes", details: String(error) },
+      { error: "Failed to compare routes safely." },
       { status: 500 }
     );
   }

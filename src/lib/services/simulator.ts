@@ -84,8 +84,27 @@ export const SIMULATION_PRESETS: SimulationPreset[] = [
   },
 ];
 
-export function runWhatIfSimulation(params: SimulationParams): SimulationResult {
-  const n = Math.max(1, params.householdsCount);
+function clamp(val: unknown, min: number, max: number, defaultVal: number): number {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return defaultVal;
+  return Math.min(max, Math.max(min, num));
+}
+
+export function sanitizeSimulationParams(raw: Partial<SimulationParams>): SimulationParams {
+  return {
+    scenarioId: typeof raw.scenarioId === "string" ? raw.scenarioId : "custom",
+    householdsCount: Math.round(clamp(raw.householdsCount, 1, 100000, 100)),
+    carpoolAdoptionPct: Math.round(clamp(raw.carpoolAdoptionPct, 0, 100, 0)),
+    transitSwitchPct: Math.round(clamp(raw.transitSwitchPct, 0, 100, 0)),
+    idlingReductionMinutesPerDay: Math.round(clamp(raw.idlingReductionMinutesPerDay, 0, 60, 0)),
+    cyclingDaysPerWeek: Math.round(clamp(raw.cyclingDaysPerWeek, 0, 7, 0)),
+    electricityReductionPct: Math.round(clamp(raw.electricityReductionPct, 0, 100, 0)),
+  };
+}
+
+export function runWhatIfSimulation(rawParams: SimulationParams): SimulationResult {
+  const params = sanitizeSimulationParams(rawParams);
+  const n = params.householdsCount;
 
   // Baseline weekly emissions across N households
   const baselineTransportCo2 = n * KM_PER_HOUSEHOLD_WEEK * CAR_CO2_KG_PER_KM;
@@ -105,10 +124,10 @@ export function runWhatIfSimulation(params: SimulationParams): SimulationResult 
   // Cycling days out of 5 commute days
   const cyclingVktReductionFrac = Math.min(1, params.cyclingDaysPerWeek / 5) * 0.65;
 
-  // Combined capped VKT reduction
+  // Combined capped VKT reduction (max 85% to account for essential travel)
   const totalVktReductionFrac = Math.min(
     0.85,
-    carpoolVktReductionFrac + transitVktReductionFrac + cyclingVktReductionFrac
+    Math.max(0, carpoolVktReductionFrac + transitVktReductionFrac + cyclingVktReductionFrac)
   );
 
   const avoidedTransportCo2 = baselineTransportCo2 * totalVktReductionFrac;
@@ -116,13 +135,15 @@ export function runWhatIfSimulation(params: SimulationParams): SimulationResult 
     n * Math.min(15, params.idlingReductionMinutesPerDay) * 7 * IDLING_CO2_KG_PER_MIN;
   const avoidedElecCo2 = baselineElecCo2 * (params.electricityReductionPct / 100);
 
-  const co2AvoidedKgPerWeek = avoidedTransportCo2 + avoidedIdlingCo2 + avoidedElecCo2;
+  const co2AvoidedKgPerWeek = Math.max(0, avoidedTransportCo2 + avoidedIdlingCo2 + avoidedElecCo2);
   const modifiedTotalCo2 = Math.max(0, baselineTotalCo2 - co2AvoidedKgPerWeek);
 
-  const pm25Avoided = baselinePm25 * totalVktReductionFrac;
-  const noxAvoided =
+  const pm25Avoided = Math.max(0, baselinePm25 * totalVktReductionFrac);
+  const noxAvoided = Math.max(
+    0,
     n * KM_PER_HOUSEHOLD_WEEK * CAR_NOX_G_PER_KM * totalVktReductionFrac +
-    n * Math.min(15, params.idlingReductionMinutesPerDay) * 7 * IDLING_NOX_G_PER_MIN;
+    n * Math.min(15, params.idlingReductionMinutesPerDay) * 7 * IDLING_NOX_G_PER_MIN
+  );
 
   const pctDiff =
     baselineTotalCo2 > 0
@@ -135,37 +156,36 @@ export function runWhatIfSimulation(params: SimulationParams): SimulationResult 
     co2AvoidedKgPerWeek: Math.round(co2AvoidedKgPerWeek),
     pm25ExhaustAvoidedGramsPerWeek: Math.round(pm25Avoided),
     noxAvoidedGramsPerWeek: Math.round(noxAvoided),
-    percentageDifference: pctDiff,
-    explanation: `Across ${n} households, these combined behavioral shifts are estimated to avoid ${Math.round(
+    percentageDifference: Math.min(100, Math.max(0, pctDiff)),
+    explanation: `Across ${n} households, these combined behavioral shifts are estimated to avoid ~${Math.round(
       co2AvoidedKgPerWeek
-    ).toLocaleString()} kg of CO2 and ${Math.round(
+    ).toLocaleString()} kg of CO2 and ~${Math.round(
       pm25Avoided
-    ).toLocaleString()} g of direct exhaust/wear PM2.5 per week (${pctDiff}% lower modeled emissions). Note: Regional ambient AQI depends on meteorology, regional transport, and background sources—lower local emissions do not guarantee a specific AQI drop.`,
+    ).toLocaleString()} g of direct vehicle exhaust PM2.5 per week. (Modeled emission reduction, not a direct 1:1 local ambient AQI reduction).`,
     assumptions: [
-      `Baseline commute: ${KM_PER_HOUSEHOLD_WEEK} km/week/household at ${CAR_CO2_KG_PER_KM} kg CO2/km.`,
-      `Exhaust + brake/tire PM2.5 factor: ${CAR_PM25_G_PER_KM} g/km; NOx factor: ${CAR_NOX_G_PER_KM} g/km.`,
-      `Idling factor: ${IDLING_CO2_KG_PER_MIN} kg CO2/min (0.8 L/hr fuel burn).`,
-      `Grid electricity baseline: ${ELEC_BASELINE_KWH_WEEK} kWh/week at ${GRID_CO2_KG_PER_KWH} kg CO2/kWh.`,
-      "Modelled emissions reductions are not presented as guaranteed ambient AQI improvements.",
+      `Weekly vehicle kilometers traveled: ${KM_PER_HOUSEHOLD_WEEK} km/household baseline (EPA fleet average: 0.192 kg CO2/km).`,
+      "Public transit switch assumes high-efficiency electric or clean-diesel regional transit bus/metro displacing 70% of car travel emissions.",
+      "Idling baseline modeled at 15 minutes/day per household at 0.031 kg CO2/min fuel burn.",
+      "Direct tailpipe PM2.5 exhaust factor: 0.018 g/km. Note: Does not account for regional background atmospheric dispersion.",
     ],
     chartData: [
       {
-        metric: "CO2 (kg/wk)",
+        metric: "Weekly CO2 (kg)",
         baseline: Math.round(baselineTotalCo2),
         modified: Math.round(modifiedTotalCo2),
         unit: "kg",
       },
       {
-        metric: "Exhaust PM2.5 (g/wk)",
+        metric: "Tailpipe PM2.5 (g)",
         baseline: Math.round(baselinePm25),
-        modified: Math.round(Math.max(0, baselinePm25 - pm25Avoided)),
+        modified: Math.round(baselinePm25 - pm25Avoided),
         unit: "g",
       },
       {
-        metric: "NOx (10g/wk)",
-        baseline: Math.round(baselineNox / 10),
-        modified: Math.round(Math.max(0, (baselineNox - noxAvoided) / 10)),
-        unit: "10g",
+        metric: "Nitrogen Oxides NOx (g)",
+        baseline: Math.round(baselineNox),
+        modified: Math.round(baselineNox - noxAvoided),
+        unit: "g",
       },
     ],
   };

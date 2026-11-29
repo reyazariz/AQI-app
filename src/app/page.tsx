@@ -37,6 +37,10 @@ const CACHE_KEY_ENV = "iris_cached_env_v1";
 const CACHE_KEY_PROFILE = "iris_profile_v1";
 const CACHE_KEY_API = "iris_api_key_v1";
 const CACHE_KEY_PROVIDER = "iris_api_provider_v1";
+const CACHE_KEY_COMMUNITY_REPORTS = "iris_community_reports_v1";
+const CACHE_KEY_COMMUNITY_CHALLENGES = "iris_community_challenges_v1";
+const CACHE_KEY_FAMILY_ACTIVITIES = "iris_family_activities_v1";
+const CACHE_KEY_FAMILY_MEMBERS = "iris_family_members_v1";
 
 export default function IrisHomePage() {
   const [activeTab, setActiveTab] = useState<NavTabId>("overview");
@@ -96,6 +100,26 @@ export default function IrisHomePage() {
         const savedProvider = localStorage.getItem(CACHE_KEY_PROVIDER);
         if (savedProvider === "openai" || savedProvider === "gemini") {
           setApiProvider(savedProvider);
+        }
+
+        // Hydrate persisted family activities and members
+        const savedActivities = localStorage.getItem(CACHE_KEY_FAMILY_ACTIVITIES);
+        if (savedActivities) {
+          try { setActivities(JSON.parse(savedActivities)); } catch {}
+        }
+        const savedMembers = localStorage.getItem(CACHE_KEY_FAMILY_MEMBERS);
+        if (savedMembers) {
+          try { setMembers(JSON.parse(savedMembers)); } catch {}
+        }
+
+        // Hydrate persisted community reports & challenges
+        const savedReports = localStorage.getItem(CACHE_KEY_COMMUNITY_REPORTS);
+        if (savedReports) {
+          try { setReports(JSON.parse(savedReports)); } catch {}
+        }
+        const savedChallenges = localStorage.getItem(CACHE_KEY_COMMUNITY_CHALLENGES);
+        if (savedChallenges) {
+          try { setChallenges(JSON.parse(savedChallenges)); } catch {}
         }
         if (typeof navigator !== "undefined" && !navigator.onLine) {
           setOfflineMode(true);
@@ -263,12 +287,36 @@ export default function IrisHomePage() {
       id: `fa-${Date.now()}`,
       loggedAt: "Just now",
     };
-    setActivities((prev) => [newAct, ...prev]);
-    setMembers((prev) =>
-      prev.map((m) =>
+    setActivities((prev) => {
+      const updated = [newAct, ...prev];
+      try { localStorage.setItem(CACHE_KEY_FAMILY_ACTIVITIES, JSON.stringify(updated)); } catch {}
+      return updated;
+    });
+    setMembers((prev) => {
+      const updated = prev.map((m) =>
         m.id === act.memberId ? { ...m, points: m.points + act.points } : m
-      )
-    );
+      );
+      try { localStorage.setItem(CACHE_KEY_FAMILY_MEMBERS, JSON.stringify(updated)); } catch {}
+      return updated;
+    });
+  };
+
+  const handleSubmitCommunityReport = (report: CommunityReport) => {
+    setReports((prev) => {
+      const updated = [report, ...prev];
+      try { localStorage.setItem(CACHE_KEY_COMMUNITY_REPORTS, JSON.stringify(updated)); } catch {}
+      return updated;
+    });
+  };
+
+  const handleToggleCommunityChallenge = (id: string) => {
+    setChallenges((prev) => {
+      const updated = prev.map((c) =>
+        c.id === id ? { ...c, joined: !c.joined, participants: c.joined ? c.participants - 1 : c.participants + 1 } : c
+      );
+      try { localStorage.setItem(CACHE_KEY_COMMUNITY_CHALLENGES, JSON.stringify(updated)); } catch {}
+      return updated;
+    });
   };
 
   const handleResetDemo = () => {
@@ -341,23 +389,9 @@ export default function IrisHomePage() {
           {activeTab === "community" && (
             <CommunityNetwork
               reports={reports}
-              onSubmitReport={(rep) => setReports((prev) => [rep, ...prev])}
+              onSubmitReport={handleSubmitCommunityReport}
               challenges={challenges}
-              onToggleChallenge={(id) =>
-                setChallenges((prev) =>
-                  prev.map((c) =>
-                    c.id === id
-                      ? {
-                          ...c,
-                          joined: !c.joined,
-                          participants: c.joined
-                            ? c.participants - 1
-                            : c.participants + 1,
-                        }
-                      : c
-                  )
-                )
-              }
+              onToggleChallenge={handleToggleCommunityChallenge}
               leaderboard={COMMUNITY_LEADERBOARD}
             />
           )}

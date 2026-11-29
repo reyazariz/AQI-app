@@ -73,8 +73,10 @@ export function getAQIColorToken(aqi: number): {
 }
 
 export function formatTimestamp(iso: string): string {
+  if (!iso) return "Unavailable";
   try {
     const date = new Date(iso);
+    if (isNaN(date.getTime())) return "Unavailable";
     return date.toLocaleString("en-US", {
       month: "short",
       day: "numeric",
@@ -82,6 +84,6 @@ export function formatTimestamp(iso: string): string {
       minute: "2-digit",
     });
   } catch {
-    return iso;
+    return "Unavailable";
   }
 }

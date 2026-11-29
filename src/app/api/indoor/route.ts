@@ -1,28 +1,51 @@
 import { NextRequest, NextResponse } from "next/server";
-import { diagnoseIndoorRoom } from "@/lib/services/indoor-doctor";
+import {
+  diagnoseIndoorRoom,
+  analyzeRoomPhotoWithAi,
+  sanitizeRoomInput,
+} from "@/lib/services/indoor-doctor";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { roomInput, outdoorAqi, outdoorHumidityPct } = body ?? {};
-
-    if (!roomInput || typeof roomInput.lengthM !== "number" || typeof roomInput.widthM !== "number") {
+    let body;
+    try {
+      body = await req.json();
+    } catch {
       return NextResponse.json(
-        { error: "Invalid room dimensions provided." },
+        { error: "Invalid JSON request payload." },
         { status: 400 }
       );
     }
 
-    const result = diagnoseIndoorRoom(
-      roomInput,
-      typeof outdoorAqi === "number" ? outdoorAqi : 120,
-      typeof outdoorHumidityPct === "number" ? outdoorHumidityPct : null
-    );
+    const { roomInput, outdoorAqi, outdoorHumidityPct, apiKey } = body ?? {};
+
+    if (!roomInput || typeof roomInput !== "object") {
+      return NextResponse.json(
+        { error: "Invalid request: roomInput object is required." },
+        { status: 400 }
+      );
+    }
+
+    const sanitized = sanitizeRoomInput(roomInput);
+    const safeAqi = typeof outdoorAqi === "number" && Number.isFinite(outdoorAqi) ? outdoorAqi : 120;
+    const safeHum = typeof outdoorHumidityPct === "number" && Number.isFinite(outdoorHumidityPct) ? outdoorHumidityPct : null;
+
+    const result = diagnoseIndoorRoom(sanitized, safeAqi, safeHum);
+
+    // If an image was uploaded, trigger genuine server-side AI Vision inspection
+    if (sanitized.photoDataUrl) {
+      const aiObservations = await analyzeRoomPhotoWithAi(
+        sanitized.photoDataUrl,
+        sanitized.roomType,
+        typeof apiKey === "string" ? apiKey : undefined
+      );
+      result.visualObservations = aiObservations;
+    }
 
     return NextResponse.json(result);
   } catch (error) {
     return NextResponse.json(
-      { error: "Failed to run indoor air diagnostic", details: String(error) },
+      { error: "Failed to run indoor air diagnostic safely." },
       { status: 500 }
     );
   }

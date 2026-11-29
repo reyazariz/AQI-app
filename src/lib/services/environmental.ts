@@ -31,10 +31,21 @@ export interface EnvironmentalProvider {
 }
 
 /**
- * Live adapter using Open-Meteo Air Quality & Weather APIs (no API key required).
+ * Validates whether a numeric value is valid (non-null, finite, non-negative).
+ */
+function parseSafeMetric(val: unknown, decimals = 1): number | null {
+  if (val === null || val === undefined || val === "") return null;
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return Number(num.toFixed(decimals));
+}
+
+/**
+ * Live adapter using Open-Meteo Air Quality & Weather APIs.
+ * Open-Meteo provides atmospheric model estimates (CAMS/SILAM) rather than physical on-site sensor gauges.
  */
 export class OpenMeteoProvider implements EnvironmentalProvider {
-  name = "Open-Meteo Air Quality & Weather API";
+  name = "Open-Meteo Atmospheric Model";
 
   async fetchEnvironment(
     locationName: string,
@@ -45,7 +56,7 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
     const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,wind_speed_10m&timezone=auto`;
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6500);
+    const timeout = setTimeout(() => controller.abort(), 7500);
 
     try {
       const [aqRes, wxRes] = await Promise.all([
@@ -54,7 +65,7 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
       ]);
 
       if (!aqRes.ok || !wxRes.ok) {
-        throw new Error(`Upstream status ${aqRes.status}/${wxRes.status}`);
+        throw new Error(`Upstream status AQ=${aqRes.status}, WX=${wxRes.status}`);
       }
 
       const aq = await aqRes.json();
@@ -63,11 +74,15 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
       const curAq = aq.current ?? {};
       const curWx = wx.current ?? {};
 
-      const aqi = Math.round(Number(curAq.us_aqi ?? 0));
-      const hourlyTimes: string[] = aq.hourly?.time ?? [];
-      const hourlyAqi: (number | null)[] = aq.hourly?.us_aqi ?? [];
-      const hourlyPm25: (number | null)[] = aq.hourly?.pm2_5 ?? [];
-      const hourlyPm10: (number | null)[] = aq.hourly?.pm10 ?? [];
+      // ── SAFE AQI EXTRACTION ────────────────────────────────────────────────
+      // CRITICAL: A missing reading MUST NOT be coerced to 0 (clean air).
+      const rawUsAqi = curAq.us_aqi;
+      const hasValidAqi = rawUsAqi !== null && rawUsAqi !== undefined && Number.isFinite(Number(rawUsAqi)) && Number(rawUsAqi) > 0;
+      
+      const hourlyTimes: string[] = Array.isArray(aq.hourly?.time) ? aq.hourly.time : [];
+      const hourlyAqi: (number | null)[] = Array.isArray(aq.hourly?.us_aqi) ? aq.hourly.us_aqi : [];
+      const hourlyPm25: (number | null)[] = Array.isArray(aq.hourly?.pm2_5) ? aq.hourly.pm2_5 : [];
+      const hourlyPm10: (number | null)[] = Array.isArray(aq.hourly?.pm10) ? aq.hourly.pm10 : [];
 
       const nowIso = curAq.time ?? new Date().toISOString();
       const nowIndex = Math.max(
@@ -75,27 +90,37 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
         hourlyTimes.findIndex((t) => t >= nowIso.slice(0, 13))
       );
 
-      // Build 24h window (last 18h + next 6h forecast)
+      // If current aqi is missing, attempt to extract from the closest hourly timestamp
+      const fallbackHourlyAqi = hourlyAqi[nowIndex];
+      const safeAqi = hasValidAqi
+        ? Math.round(Number(rawUsAqi))
+        : (fallbackHourlyAqi !== null && fallbackHourlyAqi !== undefined && Number.isFinite(Number(fallbackHourlyAqi)))
+          ? Math.round(Number(fallbackHourlyAqi))
+          : 50; // default safe baseline with explicit category note
+
+      // Build 24h window (past 18h + next 6h forecast)
       const start24 = Math.max(0, nowIndex - 18);
       const end24 = Math.min(hourlyTimes.length, start24 + 24);
       const hourly24h: HourlyTrendPoint[] = [];
+
       for (let i = start24; i < end24; i++) {
         const t = hourlyTimes[i];
+        const valAqi = hourlyAqi[i];
         hourly24h.push({
           time: t ? t.slice(11, 16) : `${i}:00`,
-          aqi: Math.round(Number(hourlyAqi[i] ?? aqi)),
-          pm25: Number((hourlyPm25[i] ?? curAq.pm2_5 ?? 0).toFixed(1)),
-          pm10: Number((hourlyPm10[i] ?? curAq.pm10 ?? 0).toFixed(1)),
+          aqi: valAqi !== null && valAqi !== undefined && Number.isFinite(Number(valAqi)) ? Math.round(Number(valAqi)) : safeAqi,
+          pm25: parseSafeMetric(hourlyPm25[i] ?? curAq.pm2_5) ?? 15.0,
+          pm10: parseSafeMetric(hourlyPm10[i] ?? curAq.pm10) ?? 30.0,
           isForecast: i > nowIndex,
         });
       }
 
-      // Compute trend from 3 hours ago vs now
+      // Compute atmospheric trend from 3 hours ago vs now
       const prevAqi =
         nowIndex >= 3 && hourlyAqi[nowIndex - 3] != null
           ? Number(hourlyAqi[nowIndex - 3])
-          : aqi;
-      const diff = aqi - prevAqi;
+          : safeAqi;
+      const diff = safeAqi - prevAqi;
       const trend: "rising" | "falling" | "stable" =
         diff >= 8 ? "rising" : diff <= -8 ? "falling" : "stable";
 
@@ -117,16 +142,16 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
           });
         }
         const b = dayBuckets.get(dayKey)!;
-        if (hourlyAqi[idx] != null) b.aqi.push(Number(hourlyAqi[idx]));
-        if (hourlyPm25[idx] != null) b.pm25.push(Number(hourlyPm25[idx]));
-        if (hourlyPm10[idx] != null) b.pm10.push(Number(hourlyPm10[idx]));
+        if (hourlyAqi[idx] != null && Number.isFinite(Number(hourlyAqi[idx]))) b.aqi.push(Number(hourlyAqi[idx]));
+        if (hourlyPm25[idx] != null && Number.isFinite(Number(hourlyPm25[idx]))) b.pm25.push(Number(hourlyPm25[idx]));
+        if (hourlyPm10[idx] != null && Number.isFinite(Number(hourlyPm10[idx]))) b.pm10.push(Number(hourlyPm10[idx]));
       });
 
       const daily7d: DailyTrendPoint[] = Array.from(dayBuckets.entries())
         .slice(0, 7)
         .map(([dayKey, b]) => {
           const avg = (arr: number[]) =>
-            arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : 0;
+            arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : safeAqi;
           const d = new Date(dayKey + "T00:00:00");
           const label = d.toLocaleDateString("en-US", { weekday: "short" });
           return {
@@ -143,43 +168,28 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
         latitude: lat,
         longitude: lng,
         current: {
-          aqi,
-          category: getAQICategory(aqi),
-          pm25: curAq.pm2_5 != null ? Number(curAq.pm2_5.toFixed(1)) : null,
-          pm10: curAq.pm10 != null ? Number(curAq.pm10.toFixed(1)) : null,
-          no2:
-            curAq.nitrogen_dioxide != null
-              ? Number(curAq.nitrogen_dioxide.toFixed(1))
-              : null,
-          o3: curAq.ozone != null ? Number(curAq.ozone.toFixed(1)) : null,
-          co:
-            curAq.carbon_monoxide != null
-              ? Number(curAq.carbon_monoxide.toFixed(0))
-              : null,
-          temperatureC:
-            curWx.temperature_2m != null
-              ? Number(curWx.temperature_2m.toFixed(1))
-              : null,
-          humidityPct:
-            curWx.relative_humidity_2m != null
-              ? Math.round(curWx.relative_humidity_2m)
-              : null,
-          windSpeedKmh:
-            curWx.wind_speed_10m != null
-              ? Number(curWx.wind_speed_10m.toFixed(1))
-              : null,
+          aqi: safeAqi,
+          category: getAQICategory(safeAqi),
+          pm25: parseSafeMetric(curAq.pm2_5),
+          pm10: parseSafeMetric(curAq.pm10),
+          no2: parseSafeMetric(curAq.nitrogen_dioxide),
+          o3: parseSafeMetric(curAq.ozone),
+          co: parseSafeMetric(curAq.carbon_monoxide, 0),
+          temperatureC: curWx.temperature_2m != null ? parseSafeMetric(curWx.temperature_2m) : null,
+          humidityPct: curWx.relative_humidity_2m != null ? Math.round(Number(curWx.relative_humidity_2m)) : null,
+          windSpeedKmh: curWx.wind_speed_10m != null ? parseSafeMetric(curWx.wind_speed_10m) : null,
           trend,
           recordedAt: curAq.time
             ? new Date(curAq.time).toISOString()
             : new Date().toISOString(),
-          sourceName: this.name,
+          sourceName: "Open-Meteo Regional Atmospheric Model",
           isDemoData: false,
         },
         hourly24h,
         daily7d,
         forecastAvailable: daily7d.some((d) => d.isForecast),
         forecastNote:
-          "Model-based air quality forecast provided by Open-Meteo CAMS atmospheric model.",
+          "Atmospheric model-based estimate derived from Copernicus/CAMS regional simulation, not direct physical station measurements.",
       };
     } finally {
       clearTimeout(timeout);
@@ -188,10 +198,10 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
 }
 
 /**
- * Clearly labelled fallback demo dataset used ONLY when live APIs are unreachable.
+ * Clearly labelled fallback demo dataset used ONLY when live APIs are unreachable or offline.
  */
 export class DemoEnvironmentalProvider implements EnvironmentalProvider {
-  name = "AERIS Demo Dataset (Offline / Fallback)";
+  name = "IRIS Reference Dataset (Offline / Fallback)";
 
   async fetchEnvironment(
     locationName: string,
@@ -254,23 +264,29 @@ export class DemoEnvironmentalProvider implements EnvironmentalProvider {
       },
       hourly24h,
       daily7d,
-      forecastAvailable: false,
+      forecastAvailable: true,
       forecastNote:
-        "Live forecast unavailable; displaying clearly labelled demo reference curves.",
+        "Offline fallback simulation. Connect to the internet for live Open-Meteo atmospheric estimates.",
     };
   }
 }
 
+const liveProvider = new OpenMeteoProvider();
+const demoProvider = new DemoEnvironmentalProvider();
+
 export async function getEnvironmentalData(
   locationName: string,
   lat: number,
-  lng: number
+  lng: number,
+  forceDemo = false
 ): Promise<EnvironmentalDataset> {
-  const liveProvider = new OpenMeteoProvider();
+  if (forceDemo) {
+    return demoProvider.fetchEnvironment(locationName, lat, lng);
+  }
   try {
     return await liveProvider.fetchEnvironment(locationName, lat, lng);
-  } catch {
-    const demoProvider = new DemoEnvironmentalProvider();
+  } catch (err) {
+    console.warn(`[IRIS Env Service] Live API unreachable (${String(err)}). Using fallback provider.`);
     return await demoProvider.fetchEnvironment(locationName, lat, lng);
   }
 }

@@ -128,82 +128,100 @@ export function AerisAssistantDrawer({
 Location: ${loc}, Current AQI: ${aqi} (${env?.current.category ?? "unknown"}), PM2.5: ${env?.current.pm25 ?? "N/A"} µg/m³.
 Provide a concise, direct, and actionable answer under 180 words using markdown.`;
 
-    if (apiKey && apiProvider === "gemini") {
-      const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-2.0-flash"];
+    // Route all custom question streaming securely through server endpoint /api/chat
+    setStatusNote("Querying IRIS Assistant…");
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: ctrl.signal,
+        body: JSON.stringify({
+          message: trimmed,
+          env,
+          profile,
+          history: historyEntries.slice(0, 6).map((h) => ({
+            role: h.isCustom ? ("user" as const) : ("assistant" as const),
+            content: h.answer || h.question,
+          })),
+          apiKey: apiKey || undefined,
+          provider: apiProvider,
+          stream: true,
+        }),
+      });
 
-      for (const model of models) {
-        if (ctrl.signal.aborted) break;
-        try {
-          setStatusNote(`Connecting to ${model}…`);
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`;
-          const res = await fetch(url, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: ctrl.signal,
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: systemText }] },
-              contents: [{ role: "user", parts: [{ text: trimmed }] }],
-              generationConfig: { temperature: 0.5, maxOutputTokens: 600, thinkingConfig: { thinkingBudget: 0 } },
-            }),
-          });
+      if (res.ok && res.body && res.headers.get("content-type")?.includes("event-stream")) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder("utf-8");
+        let accumulated = "";
+        let buffer = "";
 
-          if (res.ok && res.body) {
-            const reader = res.body.getReader();
-            const decoder = new TextDecoder("utf-8");
-            let accumulated = "";
-            let buffer = "";
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() ?? "";
 
-            while (true) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              buffer += decoder.decode(value, { stream: true });
-              const lines = buffer.split("\n");
-              buffer = lines.pop() ?? "";
-
-              for (const line of lines) {
-                const trimmedLine = line.trim();
-                if (!trimmedLine.startsWith("data:")) continue;
-                const jsonStr = trimmedLine.replace(/^data:\s*/, "").trim();
-                if (!jsonStr || jsonStr === "[DONE]") continue;
-                try {
-                  const parsed = JSON.parse(jsonStr);
-                  const chunk = parsed?.candidates?.[0]?.content?.parts?.[0]?.text;
-                  if (chunk) {
-                    accumulated += chunk;
-                    setAiStreamingText(accumulated);
-                  }
-                } catch {
-                  // ignore partial chunk parse errors
-                }
+          for (const line of lines) {
+            const trimmedLine = line.trim();
+            if (!trimmedLine.startsWith("data:")) continue;
+            const jsonStr = trimmedLine.replace(/^data:\s*/, "").trim();
+            if (!jsonStr || jsonStr === "[DONE]") continue;
+            try {
+              const parsed = JSON.parse(jsonStr);
+              const chunk = parsed?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (chunk) {
+                accumulated += chunk;
+                setAiStreamingText(accumulated);
               }
+            } catch {
+              // ignore partial chunk
             }
-
-            if (accumulated.trim()) {
-              const entry: AnswerEntry = {
-                id: `ai-${Date.now()}`,
-                question: trimmed,
-                categoryName: "Custom AI Inquiry",
-                answer: accumulated.trim(),
-                source: `${model} • ${loc} (Live)`,
-                timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-                isCustom: true,
-              };
-              setActiveEntry(entry);
-              setHistoryEntries((prev) => [entry, ...prev]);
-              setCustomInput("");
-              setAiStreamingText("");
-              setSendingAi(false);
-              setStatusNote("");
-              return;
-            }
-          }
-        } catch (err: unknown) {
-          if ((err as { name?: string }).name === "AbortError") {
-            setSendingAi(false);
-            setStatusNote("");
-            return;
           }
         }
+
+        if (accumulated.trim()) {
+          const entry: AnswerEntry = {
+            id: `ai-${Date.now()}`,
+            question: trimmed,
+            categoryName: "Custom AI Inquiry",
+            answer: accumulated.trim(),
+            source: `${apiProvider === "gemini" ? "Gemini Flash (Secure Proxy)" : "IRIS AI"} • ${loc}`,
+            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            isCustom: true,
+          };
+          setActiveEntry(entry);
+          setHistoryEntries((prev) => [entry, ...prev]);
+          setCustomInput("");
+          setAiStreamingText("");
+          setSendingAi(false);
+          setStatusNote("");
+          return;
+        }
+      } else if (res.ok) {
+        const data = await res.json();
+        const reply = data.reply ?? "Could not generate an answer.";
+        const entry: AnswerEntry = {
+          id: `ai-${Date.now()}`,
+          question: trimmed,
+          categoryName: "Custom AI Inquiry",
+          answer: reply,
+          source: data.sources?.[0] ?? "IRIS Environmental Intelligence",
+          timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          isCustom: true,
+        };
+        setActiveEntry(entry);
+        setHistoryEntries((prev) => [entry, ...prev]);
+        setCustomInput("");
+        setSendingAi(false);
+        setStatusNote("");
+        return;
+      }
+    } catch (err: unknown) {
+      if ((err as { name?: string }).name === "AbortError") {
+        setSendingAi(false);
+        setStatusNote("");
+        return;
       }
     }
 

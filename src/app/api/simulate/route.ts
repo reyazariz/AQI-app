@@ -1,20 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
-import { runWhatIfSimulation } from "@/lib/services/simulator";
+import { runWhatIfSimulation, sanitizeSimulationParams } from "@/lib/services/simulator";
 
 export async function POST(req: NextRequest) {
   try {
-    const params = await req.json();
-    if (!params || typeof params.householdsCount !== "number") {
+    let params;
+    try {
+      params = await req.json();
+    } catch {
       return NextResponse.json(
-        { error: "Invalid simulation parameters." },
+        { error: "Invalid JSON simulation request." },
         { status: 400 }
       );
     }
-    const result = runWhatIfSimulation(params);
+
+    if (!params || typeof params !== "object") {
+      return NextResponse.json(
+        { error: "Simulation parameters object is required." },
+        { status: 400 }
+      );
+    }
+
+    const sanitized = sanitizeSimulationParams(params);
+    const result = runWhatIfSimulation(sanitized);
+
     return NextResponse.json(result);
   } catch (error) {
     return NextResponse.json(
-      { error: "Failed to run simulation", details: String(error) },
+      { error: "Failed to run simulation safely." },
       { status: 500 }
     );
   }
