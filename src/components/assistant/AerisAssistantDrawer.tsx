@@ -27,6 +27,7 @@ import type {
   HouseholdProfile,
 } from "@/types/aeris";
 import { QA_CATEGORIES, type QACategory, type QAItem } from "@/lib/services/questions-catalog";
+import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 
 interface AerisAssistantDrawerProps {
   open: boolean;
@@ -75,64 +76,12 @@ export function AerisAssistantDrawer({
 
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const drawerRef = useRef<HTMLElement | null>(null);
-  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
-  // Focus trap, Escape key handling, and focus restoration
-  useEffect(() => {
-    if (!open) return;
-
-    if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
-      previouslyFocusedRef.current = document.activeElement;
-    }
-
-    const timer = setTimeout(() => {
-      const drawer = drawerRef.current;
-      if (!drawer) return;
-      const focusableSelector = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-      const focusables = drawer.querySelectorAll<HTMLElement>(focusableSelector);
-      if (focusables.length > 0) {
-        focusables[0].focus();
-      }
-    }, 50);
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-        return;
-      }
-
-      if (e.key === "Tab") {
-        const drawer = drawerRef.current;
-        if (!drawer) return;
-        const focusableSelector = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-        const elements = drawer.querySelectorAll<HTMLElement>(focusableSelector);
-        if (elements.length === 0) return;
-        const first = elements[0];
-        const last = elements[elements.length - 1];
-
-        if (e.shiftKey) {
-          if (document.activeElement === first) {
-            e.preventDefault();
-            last.focus();
-          }
-        } else {
-          if (document.activeElement === last) {
-            e.preventDefault();
-            first.focus();
-          }
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("keydown", handleKeyDown);
-      previouslyFocusedRef.current?.focus();
-    };
-  }, [open, onClose]);
+  // Focus trap, Escape key handling, and focus restoration via reusable hook
+  const drawerRef = useFocusTrap({
+    active: open,
+    onEscape: onClose,
+  });
 
   useEffect(() => {
     if (activeEntry || aiStreamingText) {

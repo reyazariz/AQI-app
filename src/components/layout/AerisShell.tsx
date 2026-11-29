@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import {
   Activity,
   BarChart3,
@@ -25,6 +25,7 @@ import {
 import type { EnvironmentalDataset, NavTabId } from "@/types/aeris";
 import { PRESET_CITIES } from "@/lib/services/environmental";
 import { getAQIColorToken, formatTimestamp } from "@/lib/utils/aqi";
+import { useFocusTrap } from "@/lib/hooks/useFocusTrap";
 
 interface AerisShellProps {
   activeTab: NavTabId;
@@ -137,64 +138,10 @@ export function AerisShell({
   children,
 }: AerisShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const mobileDrawerRef = useRef<HTMLElement | null>(null);
-  const previouslyFocusedMobileRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-
-    if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
-      previouslyFocusedMobileRef.current = document.activeElement;
-    }
-
-    const timer = setTimeout(() => {
-      const drawer = mobileDrawerRef.current;
-      if (!drawer) return;
-      const focusables = drawer.querySelectorAll<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      );
-      if (focusables.length > 0) {
-        focusables[0].focus();
-      }
-    }, 50);
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setMobileMenuOpen(false);
-        return;
-      }
-      if (e.key === "Tab") {
-        const drawer = mobileDrawerRef.current;
-        if (!drawer) return;
-        const elements = drawer.querySelectorAll<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
-        if (elements.length === 0) return;
-        const first = elements[0];
-        const last = elements[elements.length - 1];
-
-        if (e.shiftKey) {
-          if (document.activeElement === first) {
-            e.preventDefault();
-            last.focus();
-          }
-        } else {
-          if (document.activeElement === last) {
-            e.preventDefault();
-            first.focus();
-          }
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("keydown", handleKeyDown);
-      previouslyFocusedMobileRef.current?.focus();
-    };
-  }, [mobileMenuOpen]);
+  const mobileDrawerRef = useFocusTrap({
+    active: mobileMenuOpen,
+    onEscape: () => setMobileMenuOpen(false),
+  });
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<

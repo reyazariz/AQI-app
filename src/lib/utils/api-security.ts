@@ -3,7 +3,6 @@ import type {
   AQICategory,
   EnvironmentalDataset,
   HouseholdProfile,
-  PollutantReading,
 } from "@/types/aeris";
 
 /**
@@ -221,4 +220,218 @@ export class BoundedRateLimiter {
   size(): number {
     return this.map.size;
   }
+}
+
+/**
+ * Validates and sanitizes untrusted EnvironmentalDataset objects received at runtime.
+ * Ensures numbers are within physical ranges, strings are bounded, and missing values are preserved as null.
+ */
+export function validateAndSanitizeEnv(raw: unknown): EnvironmentalDataset | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+
+  const currentRaw = obj.current;
+  if (!currentRaw || typeof currentRaw !== "object") return null;
+  const cur = currentRaw as Record<string, unknown>;
+
+  const sanitizeNum = (v: unknown, min: number, max: number): number | null => {
+    if (v === null || v === undefined) return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= min && n <= max ? n : null;
+  };
+
+  const aqi = sanitizeNum(cur.aqi, 0, 1000);
+  const pm25 = sanitizeNum(cur.pm25, 0, 2000);
+  const pm10 = sanitizeNum(cur.pm10, 0, 3000);
+  const no2 = sanitizeNum(cur.no2, 0, 2000);
+  const o3 = sanitizeNum(cur.o3, 0, 2000);
+  const co = sanitizeNum(cur.co, 0, 500);
+  const temperatureC = sanitizeNum(cur.temperatureC, -80, 70);
+  const humidityPct = sanitizeNum(cur.humidityPct, 0, 100);
+  const windSpeedKmh = sanitizeNum(cur.windSpeedKmh, 0, 400);
+
+  const validCategories = new Set([
+    "Good",
+    "Moderate",
+    "Unhealthy for Sensitive Groups",
+    "Unhealthy",
+    "Very Unhealthy",
+    "Hazardous",
+    "Unavailable",
+  ]);
+  const category = validCategories.has(String(cur.category))
+    ? (cur.category as AQICategory)
+    : "Unavailable";
+
+  const trend = ["rising", "falling", "stable"].includes(String(cur.trend))
+    ? (cur.trend as "rising" | "falling" | "stable")
+    : "stable";
+
+  const locationName = typeof obj.locationName === "string" ? obj.locationName.slice(0, 150) : "Unknown Location";
+  const latitude = typeof obj.latitude === "number" && Number.isFinite(obj.latitude) ? Math.max(-90, Math.min(90, obj.latitude)) : 0;
+  const longitude = typeof obj.longitude === "number" && Number.isFinite(obj.longitude) ? Math.max(-180, Math.min(180, obj.longitude)) : 0;
+
+  return {
+    locationName,
+    latitude,
+    longitude,
+    current: {
+      aqi,
+      category,
+      pm25,
+      pm10,
+      no2,
+      o3,
+      co,
+      temperatureC,
+      humidityPct,
+      windSpeedKmh,
+      trend,
+      recordedAt: typeof cur.recordedAt === "string" ? cur.recordedAt.slice(0, 50) : new Date().toISOString(),
+      sourceName: typeof cur.sourceName === "string" ? cur.sourceName.slice(0, 100) : "Open-Meteo",
+      isDemoData: Boolean(cur.isDemoData),
+    },
+    hourly24h: Array.isArray(obj.hourly24h)
+      ? obj.hourly24h.slice(0, 48).map((p) => {
+          const pt = (p && typeof p === "object" ? p : {}) as Record<string, unknown>;
+          return {
+            time: typeof pt.time === "string" ? pt.time.slice(0, 30) : "",
+            aqi: sanitizeNum(pt.aqi, 0, 1000),
+            pm25: sanitizeNum(pt.pm25, 0, 2000),
+            pm10: sanitizeNum(pt.pm10, 0, 3000),
+            isForecast: Boolean(pt.isForecast),
+          };
+        })
+      : [],
+    daily7d: Array.isArray(obj.daily7d)
+      ? obj.daily7d.slice(0, 14).map((p) => {
+          const pt = (p && typeof p === "object" ? p : {}) as Record<string, unknown>;
+          return {
+            day: typeof pt.day === "string" ? pt.day.slice(0, 20) : "",
+            aqi: sanitizeNum(pt.aqi, 0, 1000),
+            pm25: sanitizeNum(pt.pm25, 0, 2000),
+            pm10: sanitizeNum(pt.pm10, 0, 3000),
+            isForecast: Boolean(pt.isForecast),
+          };
+        })
+      : [],
+    forecastAvailable: Boolean(obj.forecastAvailable),
+    forecastNote: typeof obj.forecastNote === "string" ? obj.forecastNote.slice(0, 300) : "",
+  };
+}
+
+/**
+ * Validates and sanitizes untrusted HouseholdProfile objects received at runtime.
+ */
+export function validateAndSanitizeProfile(raw: unknown): HouseholdProfile | null {
+  if (!raw || typeof raw !== "object") return null;
+  const p = raw as Record<string, unknown>;
+
+  const validHomeTypes = new Set(["apartment", "independent_house", "townhouse", "studio"]);
+  const validVentilation = new Set(["cross_ventilation", "exhaust_only", "sealed_ac", "natural_windows"]);
+  const validTransport = new Set(["car", "public_transit", "carpool", "cycling_walk", "mixed"]);
+
+  const familySizeRaw = Number(p.familySize);
+  const familySize = Number.isFinite(familySizeRaw) ? Math.max(1, Math.min(30, Math.floor(familySizeRaw))) : 2;
+
+  return {
+    id: typeof p.id === "string" ? p.id.slice(0, 50) : "default",
+    name: typeof p.name === "string" ? p.name.slice(0, 100) : "Household",
+    locationName: typeof p.locationName === "string" ? p.locationName.slice(0, 150) : "Local Area",
+    latitude: typeof p.latitude === "number" && Number.isFinite(p.latitude) ? Math.max(-90, Math.min(90, p.latitude)) : 0,
+    longitude: typeof p.longitude === "number" && Number.isFinite(p.longitude) ? Math.max(-180, Math.min(180, p.longitude)) : 0,
+    familySize,
+    hasSensitiveMembers: Boolean(p.hasSensitiveMembers),
+    homeType: validHomeTypes.has(String(p.homeType))
+      ? (p.homeType as import("@/types/aeris").HouseholdProfile["homeType"])
+      : "apartment",
+    hasPurifier: Boolean(p.hasPurifier),
+    ventilationType: validVentilation.has(String(p.ventilationType))
+      ? (p.ventilationType as import("@/types/aeris").HouseholdProfile["ventilationType"])
+      : "cross_ventilation",
+    transportPreference: validTransport.has(String(p.transportPreference))
+      ? (p.transportPreference as import("@/types/aeris").HouseholdProfile["transportPreference"])
+      : "mixed",
+    morningRoutineTime: typeof p.morningRoutineTime === "string" ? p.morningRoutineTime.slice(0, 10) : "07:00",
+    commuteTime: typeof p.commuteTime === "string" ? p.commuteTime.slice(0, 10) : "08:30",
+    returnTime: typeof p.returnTime === "string" ? p.returnTime.slice(0, 10) : "18:30",
+    lifestyleNotes: typeof p.lifestyleNotes === "string" ? p.lifestyleNotes.slice(0, 500) : "",
+    onboarded: Boolean(p.onboarded),
+  };
+}
+
+/**
+ * Wraps an upstream ReadableStream with an activity/idle timeout and client cancellation propagation.
+ * Ensures streams do not hang indefinitely and cleans up all active timers.
+ */
+export function createManagedStream(
+  upstreamStream: ReadableStream<Uint8Array>,
+  abortController: AbortController,
+  clientSignal?: AbortSignal,
+  idleTimeoutMs: number = 15000
+): ReadableStream<Uint8Array> {
+  const reader = upstreamStream.getReader();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const resetTimer = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      abortController.abort(new Error("Stream idle timeout exceeded"));
+    }, idleTimeoutMs);
+  };
+
+  const cleanup = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+  };
+
+  if (clientSignal) {
+    if (clientSignal.aborted) {
+      abortController.abort();
+    } else {
+      clientSignal.addEventListener(
+        "abort",
+        () => {
+          cleanup();
+          abortController.abort();
+          reader.cancel().catch(() => {});
+        },
+        { once: true }
+      );
+    }
+  }
+
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      resetTimer();
+
+      function pump(): void {
+        reader
+          .read()
+          .then(({ done, value }) => {
+            cleanup();
+            if (done) {
+              controller.close();
+              return;
+            }
+            controller.enqueue(value);
+            resetTimer();
+            pump();
+          })
+          .catch((err) => {
+            cleanup();
+            controller.error(err);
+          });
+      }
+
+      pump();
+    },
+    cancel(reason) {
+      cleanup();
+      abortController.abort(reason);
+      return reader.cancel(reason);
+    },
+  });
 }

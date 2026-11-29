@@ -16,13 +16,8 @@ import {
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
-  Car,
   Clock,
   Droplets,
-  HeartPulse,
-  Home,
-  Leaf,
-  ShieldCheck,
   Sparkles,
   Thermometer,
   Wind,
@@ -30,13 +25,14 @@ import {
 import type {
   EnvironmentalDataset,
   HouseholdProfile,
-  RecommendationCategory,
 } from "@/types/aeris";
 import {
   buildEnvironmentalSummary,
   generateRecommendations,
 } from "@/lib/services/recommendations";
 import { formatTimestamp, getAQIColorToken } from "@/lib/utils/aqi";
+import { CHART_TOOLTIP_STYLE } from "@/lib/constants/chart-styles";
+import { RecommendationCard } from "./RecommendationCard";
 
 interface OverviewDashboardProps {
   env: EnvironmentalDataset | null;
@@ -44,50 +40,6 @@ interface OverviewDashboardProps {
   profile: HouseholdProfile;
   onNavigate: (tab: "twin" | "map" | "indoor" | "simulator") => void;
 }
-
-const CATEGORY_META: Record<
-  RecommendationCategory,
-  {
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    accent: string;
-  }
-> = {
-  health_outdoor: {
-    label: "Health & Outdoor",
-    icon: HeartPulse,
-    accent: "text-rose-700 bg-rose-50 border-rose-200",
-  },
-  transportation: {
-    label: "Transportation",
-    icon: Car,
-    accent: "text-[#17365D] bg-[#DCEEFF] border-[#9CCBEE]",
-  },
-  home_environment: {
-    label: "Home Environment",
-    icon: Home,
-    accent: "text-emerald-700 bg-emerald-50 border-emerald-200",
-  },
-  family_safety: {
-    label: "Family Safety",
-    icon: ShieldCheck,
-    accent: "text-amber-800 bg-amber-50 border-amber-200",
-  },
-  sustainable_lifestyle: {
-    label: "Sustainable Lifestyle",
-    icon: Leaf,
-    accent: "text-[#102A43] bg-[#EDF2F7] border-[#D9E8F5]",
-  },
-};
-
-const CHART_TOOLTIP_STYLE = {
-  backgroundColor: "rgba(255, 255, 255, 0.96)",
-  borderColor: "#D9E8F5",
-  borderRadius: "12px",
-  fontSize: "12px",
-  color: "#102A43",
-  boxShadow: "0 12px 28px rgba(16, 42, 67, 0.1)",
-};
 
 export function OverviewDashboard({
   env,
@@ -447,59 +399,9 @@ export function OverviewDashboard({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {recommendations.map((rec) => {
-            const meta = CATEGORY_META[rec.category];
-            const Icon = meta.icon;
-            return (
-              <div
-                key={rec.id}
-                className="liquid-glass liquid-card rounded-2xl p-5 flex flex-col justify-between gap-4"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${meta.accent}`}
-                    >
-                      <Icon className="w-3.5 h-3.5" />
-                      {meta.label}
-                    </span>
-                    <span className="text-[11px] font-medium text-[#64748B]">
-                      Effort: {rec.effort}
-                    </span>
-                  </div>
-
-                  <h3 className="mt-3 text-sm font-semibold text-[#102A43]">
-                    {rec.title}
-                  </h3>
-                  <p className="mt-1.5 text-xs text-[#64748B] leading-relaxed">
-                    {rec.action}
-                  </p>
-
-                  <div className="mt-3 rounded-xl bg-[#EDF2F7]/80 border border-[#D9E8F5] p-3 text-xs space-y-1.5">
-                    <div>
-                      <span className="text-[#102A43] font-semibold">
-                        Why it matters:{" "}
-                      </span>
-                      <span className="text-[#64748B]">{rec.reason}</span>
-                    </div>
-                    <div>
-                      <span className="text-[#17365D] font-semibold">
-                        Expected benefit:{" "}
-                      </span>
-                      <span className="text-[#64748B]">{rec.expectedBenefit}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-[11px] text-[#64748B] pt-2 border-t border-[#D9E8F5]">
-                  <span>Window: {rec.timeWindow}</span>
-                  <span className="truncate max-w-[160px]" title={rec.dataSourceOrAssumption}>
-                    {rec.dataSourceOrAssumption}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
+          {recommendations.map((rec) => (
+            <RecommendationCard key={rec.id} item={rec} />
+          ))}
         </div>
       </div>
     </div>
