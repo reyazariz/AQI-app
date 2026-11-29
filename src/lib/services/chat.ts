@@ -233,7 +233,8 @@ Respond concisely, in a friendly and informative tone. Use markdown formatting.`
   // ── Context-aware built-in fallback (no API key) ──────────────────────────
   const q = userMessage.toLowerCase();
   const aqi = env.current.aqi;
-  const isHigh = aqi > 100;
+  const isHigh = aqi !== null && aqi > 100;
+  const aqiDisplay = aqi !== null ? String(aqi) : "Unavailable";
   const pm25Str =
     env.current.pm25 != null ? `${env.current.pm25} µg/m³` : "unavailable";
 
@@ -247,30 +248,30 @@ Respond concisely, in a friendly and informative tone. Use markdown formatting.`
     q.includes("outdoor")
   ) {
     reply = isHigh
-      ? `**Outdoor exercise not recommended right now.**\n\nAQI in ${env.locationName} is **${aqi} (${env.current.category})** with PM2.5 at **${pm25Str}**.\n\n- Shift your workout indoors (stretching, yoga, or stationary cycling)\n- Heavy breathing outdoors increases inhaled fine particulate load\n\n*${sourceLine}*`
-      : `**Conditions are favorable for outdoor activity.**\n\nAQI is **${aqi} (${env.current.category})** with PM2.5 at **${pm25Str}**.\n\n- Prefer parks and green-buffered streets away from main roads\n- Avoid early-morning rush hour near arterial roads\n\n*${sourceLine}*`;
+      ? `**Outdoor exercise not recommended right now.**\n\nAQI in ${env.locationName} is **${aqiDisplay} (${env.current.category})** with PM2.5 at **${pm25Str}**.\n\n- Shift your workout indoors (stretching, yoga, or stationary cycling)\n- Heavy breathing outdoors increases inhaled fine particulate load\n\n*${sourceLine}*`
+      : `**Conditions are favorable for outdoor activity.**\n\nAQI is **${aqiDisplay} (${env.current.category})** with PM2.5 at **${pm25Str}**.\n\n- Prefer parks and green-buffered streets away from main roads\n- Avoid early-morning rush hour near arterial roads\n\n*${sourceLine}*`;
   } else if (q.includes("window") || q.includes("ventilat")) {
     reply = isHigh
-      ? `**Keep windows closed.** AQI in ${env.locationName} is **${aqi}**, so opening windows draws outdoor smog indoors.\n\n${profile.hasPurifier ? "✅ Run your HEPA purifier on auto/sleep mode." : "🔒 Seal door/window gaps and damp-wipe surfaces."}\n\n*${sourceLine}*`
-      : `**A 15–20 minute cross-ventilation is appropriate.** AQI is **${aqi} (${env.current.category})**—outdoor air is relatively clean now.\n\n*${sourceLine}*`;
+      ? `**Keep windows closed.** AQI in ${env.locationName} is **${aqiDisplay}**, so opening windows draws outdoor smog indoors.\n\n${profile.hasPurifier ? "✅ Run your HEPA purifier on auto/sleep mode." : "🔒 Seal door/window gaps and damp-wipe surfaces."}\n\n*${sourceLine}*`
+      : `**A 15–20 minute cross-ventilation is appropriate.** AQI is **${aqiDisplay} (${env.current.category})**—outdoor air is relatively clean now.\n\n*${sourceLine}*`;
   } else if (
     q.includes("travel") ||
     q.includes("commute") ||
     q.includes("route") ||
     q.includes("drive")
   ) {
-    const bestHour = env.hourly24h.reduce(
-      (best, pt) => (pt.aqi < best.aqi ? pt : best),
-      env.hourly24h[0] ?? { time: "14:00", aqi }
-    );
-    reply = `**Best travel window:** around **${bestHour.time}** when modeled AQI drops to ~**${bestHour.aqi}** (currently **${aqi}**).\n\n- Use the **Exposure Map** to compare real road routes\n- Prefer enclosed transit with air conditioning over walking along arterials\n- No route is pollution-free\n\n*${sourceLine}*`;
+    const validHours = env.hourly24h.filter((pt) => pt.aqi !== null);
+    const bestHour = validHours.length > 0
+      ? validHours.reduce((best, pt) => ((pt.aqi as number) < (best.aqi as number) ? pt : best), validHours[0])
+      : { time: "14:00", aqi: aqi ?? 50 };
+    reply = `**Best travel window:** around **${bestHour.time}** when modeled AQI drops to ~**${bestHour.aqi ?? "moderate"}** (currently **${aqiDisplay}**).\n\n- Use the **Exposure Map** to compare real road routes\n- Prefer enclosed transit with air conditioning over walking along arterials\n- No route is pollution-free\n\n*${sourceLine}*`;
   } else if (
     q.includes("pm2.5") ||
     q.includes("pm 2.5") ||
     q.includes("particulate") ||
     q.includes("dangerous")
   ) {
-    reply = `**What is PM2.5?**\n\nPM2.5 = airborne particles ≤2.5 micrometers—about 30× thinner than a human hair. Because of their tiny size, they bypass the nose and throat and reach deep lung tissue.\n\n**${env.locationName} current PM2.5:** **${pm25Str}** (AQI **${aqi}**)\n\nWHO 24-hour guideline: 15 µg/m³.\n\n*${sourceLine}*`;
+    reply = `**What is PM2.5?**\n\nPM2.5 = airborne particles ≤2.5 micrometers—about 30× thinner than a human hair. Because of their tiny size, they bypass the nose and throat and reach deep lung tissue.\n\n**${env.locationName} current PM2.5:** **${pm25Str}** (AQI **${aqiDisplay}**)\n\nWHO 24-hour guideline: 15 µg/m³.\n\n*${sourceLine}*`;
   } else if (
     q.includes("emission") ||
     q.includes("carbon") ||

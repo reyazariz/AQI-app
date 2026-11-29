@@ -119,12 +119,13 @@ export const QA_CATEGORIES: QACategory[] = [
         question: "What is the best time to travel today?",
         summary: "Find the lowest modeled pollution window in the 24-hour cycle",
         getAnswer: (env, profile) => {
-          const aqi = env?.current.aqi ?? 75;
-          const hourly = env?.hourly24h ?? [];
+          const aqi = env?.current.aqi;
+          const aqiDisplay = aqi !== null && aqi !== undefined ? String(aqi) : "Unavailable";
+          const hourly = (env?.hourly24h ?? []).filter((p) => p.aqi !== null);
           const bestHour = hourly.length > 0
-            ? hourly.reduce((b, p) => (p.aqi < b.aqi ? p : b), hourly[0])
-            : { time: "14:00", aqi };
-          return `**🚗 Best Commute Window for ${env?.locationName ?? profile.locationName}:**\n\n- **Optimal Hour**: Around **${bestHour.time}**, when modeled AQI dips to ~**${bestHour.aqi}** (compared to current **${aqi}**).\n- **Rush Hour Warning**: Avoid 08:00–10:00 and 18:00–20:30 along main multi-lane arterial roads.\n- **Vehicle Tip**: Turn car AC to **Recirculation Mode** to keep out direct diesel soot.`;
+            ? hourly.reduce((b, p) => ((p.aqi as number) < (b.aqi as number) ? p : b), hourly[0])
+            : { time: "14:00", aqi: aqi ?? 75 };
+          return `**🚗 Best Commute Window for ${env?.locationName ?? profile.locationName}:**\n\n- **Optimal Hour**: Around **${bestHour.time}**, when modeled AQI dips to ~**${bestHour.aqi ?? "moderate"}** (compared to current **${aqiDisplay}**).\n- **Rush Hour Warning**: Avoid 08:00–10:00 and 18:00–20:30 along main multi-lane arterial roads.\n- **Vehicle Tip**: Turn car AC to **Recirculation Mode** to keep out direct diesel soot.`;
         },
       },
       {

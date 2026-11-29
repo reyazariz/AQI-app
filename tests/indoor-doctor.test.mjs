@@ -61,3 +61,29 @@ test("Indoor Air Doctor: advises window closure under high outdoor AQI", () => {
   assert.ok(diag.ventilationGuidance.includes("Keep exterior windows closed"));
   assert.ok(diag.answer?.includes("do not recommend opening windows"));
 });
+
+test("Indoor Air Doctor: validates MIME types, size bounds, and labels manual fallback transparently", async () => {
+  const { analyzeRoomPhotoWithAi } = await import("../src/lib/services/indoor-doctor.ts");
+
+  // Invalid MIME type rejected
+  const badMimeInput = sanitizeRoomInput({
+    roomType: "bedroom",
+    photoDataUrl: "data:application/pdf;base64,JVBERi0xLjQK",
+  });
+  assert.equal(badMimeInput.photoDataUrl, undefined);
+
+  // Valid JPEG accepted
+  const validJpeg = "data:image/jpeg;base64,/9j/4AAQSkZJRg==";
+  const goodInput = sanitizeRoomInput({
+    roomType: "bedroom",
+    photoDataUrl: validJpeg,
+  });
+  assert.equal(goodInput.photoDataUrl, validJpeg);
+
+  // Without GEMINI_API_KEY, fallback output explicitly sets isAiGenerated: false
+  const res = await analyzeRoomPhotoWithAi(validJpeg, "bedroom");
+  assert.equal(res.isAiGenerated, false);
+  assert.ok(res.note.includes("Standard inspection checklist"));
+  assert.ok(res.observations.length >= 2);
+  assert.ok(res.observations[0].startsWith("Manual guideline:"));
+});

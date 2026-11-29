@@ -397,10 +397,12 @@ export function AerisShell({
                     className={`w-2 h-2 rounded-full ${aqiToken.dotColor}`}
                     aria-hidden="true"
                   />
-                  <span>AQI {env.current.aqi}</span>
-                  <span className="hidden xl:inline font-medium opacity-85">
-                    • {env.current.category}
-                  </span>
+                  <span>{env.current.aqi !== null ? `AQI ${env.current.aqi}` : "AQI Unavailable"}</span>
+                  {env.current.aqi !== null && (
+                    <span className="hidden xl:inline font-medium opacity-85">
+                      • {env.current.category}
+                    </span>
+                  )}
                 </div>
               )}
 

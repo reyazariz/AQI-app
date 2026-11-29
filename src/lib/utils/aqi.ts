@@ -1,6 +1,7 @@
 import type { AQICategory } from "@/types/aeris";
 
-export function getAQICategory(aqi: number): AQICategory {
+export function getAQICategory(aqi: number | null | undefined): AQICategory {
+  if (aqi === null || aqi === undefined || !Number.isFinite(aqi) || aqi < 0) return "Unavailable";
   if (aqi <= 50) return "Good";
   if (aqi <= 100) return "Moderate";
   if (aqi <= 150) return "Unhealthy for Sensitive Groups";
@@ -9,7 +10,7 @@ export function getAQICategory(aqi: number): AQICategory {
   return "Hazardous";
 }
 
-export function getAQIColorToken(aqi: number): {
+export function getAQIColorToken(aqi: number | null | undefined): {
   badgeBg: string;
   badgeText: string;
   badgeBorder: string;
@@ -17,6 +18,16 @@ export function getAQIColorToken(aqi: number): {
   dotColor: string;
   glowClass: string;
 } {
+  if (aqi === null || aqi === undefined || !Number.isFinite(aqi)) {
+    return {
+      badgeBg: "bg-slate-50",
+      badgeText: "text-slate-700",
+      badgeBorder: "border-slate-200",
+      accentHex: "#64748B",
+      dotColor: "bg-slate-400",
+      glowClass: "",
+    };
+  }
   if (aqi <= 50) {
     // Good — Green
     return {

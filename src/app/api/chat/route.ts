@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!env || typeof env !== "object" || !env.current || typeof env.current.aqi !== "number") {
+    if (!env || typeof env !== "object" || !env.current || (env.current.aqi !== null && typeof env.current.aqi !== "number")) {
       return NextResponse.json(
         { error: "Validation error: valid environmental telemetry context is required." },
         { status: 400 }

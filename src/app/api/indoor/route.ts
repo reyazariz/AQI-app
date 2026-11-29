@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { roomInput, outdoorAqi, outdoorHumidityPct, apiKey } = body ?? {};
+    const { roomInput, outdoorAqi, outdoorHumidityPct } = body ?? {};
 
     if (!roomInput || typeof roomInput !== "object") {
       return NextResponse.json(
@@ -32,14 +32,18 @@ export async function POST(req: NextRequest) {
 
     const result = diagnoseIndoorRoom(sanitized, safeAqi, safeHum);
 
-    // If an image was uploaded, trigger genuine server-side AI Vision inspection
+    // If an image was uploaded, trigger genuine server-side AI Vision inspection using GEMINI_API_KEY exclusively
     if (sanitized.photoDataUrl) {
-      const aiObservations = await analyzeRoomPhotoWithAi(
+      const photoResult = await analyzeRoomPhotoWithAi(
         sanitized.photoDataUrl,
-        sanitized.roomType,
-        typeof apiKey === "string" ? apiKey : undefined
+        sanitized.roomType
       );
-      result.visualObservations = aiObservations;
+      result.visualObservations = photoResult.observations;
+      (result as unknown as Record<string, unknown>).photoAnalysisMeta = {
+        isAiGenerated: photoResult.isAiGenerated,
+        note: photoResult.note,
+        modelUsed: photoResult.modelUsed,
+      };
     }
 
     return NextResponse.json(result);

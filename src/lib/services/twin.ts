@@ -19,6 +19,7 @@ export function generateTwinSchedule(
 ): TwinScheduleItem[] {
   const { current, hourly24h } = env;
   const aqi = current.aqi ?? 100;
+  const isAqiAvailable = current.aqi !== null;
   const pm25 = current.pm25 ?? 35;
   const pm10 = current.pm10 ?? 60;
   const no2 = current.no2 ?? 30;
@@ -31,18 +32,23 @@ export function generateTwinSchedule(
   const isUnhealthy = aqi > 150 && aqi <= 200;
   const isModeratePollution = aqi > 100 && aqi <= 150;
 
-  const sourceLabel = `${current.sourceName} (${current.isDemoData ? "Demo" : "Live"})`;
+  const sourceLabel = `${current.sourceName} (${current.isDemoData ? "Demo" : "Live"}${isAqiAvailable ? "" : " - AQI Unavailable"})`;
 
-  // Find lowest AQI and highest AQI hours from 24h curve
-  const bestHour = hourly24h.reduce(
-    (best, pt) => (pt.aqi < best.aqi ? pt : best),
-    hourly24h[0] ?? { time: "14:00", aqi }
-  );
+  // Find lowest AQI and highest AQI hours from 24h curve (filtering out nulls)
+  const validHourly = hourly24h.filter((pt) => pt.aqi !== null);
+  const bestHour = validHourly.length > 0
+    ? validHourly.reduce(
+        (best, pt) => ((pt.aqi as number) < (best.aqi as number) ? pt : best),
+        validHourly[0]
+      )
+    : { time: "14:00", aqi: aqi ?? 50 };
 
-  const worstHour = hourly24h.reduce(
-    (worst, pt) => (pt.aqi > worst.aqi ? pt : worst),
-    hourly24h[0] ?? { time: "08:00", aqi }
-  );
+  const worstHour = validHourly.length > 0
+    ? validHourly.reduce(
+        (worst, pt) => ((pt.aqi as number) > (worst.aqi as number) ? pt : worst),
+        validHourly[0]
+      )
+    : { time: "08:00", aqi: aqi ?? 100 };
 
   const tasks: TwinScheduleItem[] = [];
 
@@ -163,7 +169,7 @@ export function generateTwinSchedule(
   // ==========================================
   const afternoonRange = "12:30 – 16:30";
 
-  if (bestHour.aqi <= 90) {
+  if (bestHour.aqi !== null && bestHour.aqi <= 90) {
     tasks.push({
       id: "twin-afternoon-ventilation-open",
       timeBlock: "afternoon",

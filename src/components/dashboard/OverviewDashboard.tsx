@@ -186,7 +186,7 @@ export function OverviewDashboard({
                 </p>
                 <div className="mt-2.5 flex items-baseline gap-3 flex-wrap">
                   <span className="text-5xl font-semibold tracking-tight text-[#102A43] font-mono">
-                    {current.aqi}
+                    {current.aqi !== null ? current.aqi : "—"}
                   </span>
                   <span
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${aqiToken.badgeBg} ${aqiToken.badgeText} ${aqiToken.badgeBorder}`}
@@ -195,7 +195,7 @@ export function OverviewDashboard({
                       className={`w-2 h-2 rounded-full ${aqiToken.dotColor}`}
                       aria-hidden="true"
                     />
-                    {current.category}
+                    {current.aqi !== null ? current.category : "Unavailable"}
                   </span>
                 </div>
               </div>

@@ -275,22 +275,27 @@ export function InsightsReports({
                 <YAxis stroke="#64748B" fontSize={10} />
                 <Tooltip contentStyle={TOOLTIP_STYLE} />
                 <Bar dataKey="aqi" name="AQI" radius={[6, 6, 0, 0]}>
-                  {dailyData.map((entry, index) => (
-                    <Cell
-                      key={`cell-${index}`}
-                      fill={
-                        entry.aqi <= 50
-                          ? "#16A34A"
-                          : entry.aqi <= 100
-                            ? "#D97706"
-                            : entry.aqi <= 150
-                              ? "#EA580C"
-                              : entry.aqi <= 200
-                                ? "#DC2626"
-                                : "#9333EA"
-                      }
-                    />
-                  ))}
+                  {dailyData.map((entry, index) => {
+                    const aqiVal = entry.aqi ?? 0;
+                    return (
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={
+                          entry.aqi === null
+                            ? "#64748B"
+                            : aqiVal <= 50
+                              ? "#16A34A"
+                              : aqiVal <= 100
+                                ? "#D97706"
+                                : aqiVal <= 150
+                                  ? "#EA580C"
+                                  : aqiVal <= 200
+                                    ? "#DC2626"
+                                    : "#9333EA"
+                        }
+                      />
+                    );
+                  })}
                 </Bar>
               </BarChart>
             </ResponsiveContainer>

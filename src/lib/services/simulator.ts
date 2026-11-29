@@ -117,18 +117,22 @@ export function runWhatIfSimulation(rawParams: SimulationParams): SimulationResu
     n * KM_PER_HOUSEHOLD_WEEK * CAR_NOX_G_PER_KM + n * 15 * 7 * IDLING_NOX_G_PER_MIN;
 
   // Reductions:
-  // Carpool halves single-occupant VKT for adopting share (factor 0.5)
-  const carpoolVktReductionFrac = (params.carpoolAdoptionPct / 100) * 0.5;
-  // Public transit displaces ~70% of car emissions per switched commuter
-  const transitVktReductionFrac = (params.transitSwitchPct / 100) * 0.7;
-  // Cycling days out of 5 commute days
-  const cyclingVktReductionFrac = Math.min(1, params.cyclingDaysPerWeek / 5) * 0.65;
+  // Individual modal shifts represent fractions of single-occupant driving displaced:
+  // 1. Carpool: Sharing rides reduces single-occupant VKT by up to 50% for adopting trips.
+  const carpoolFrac = Math.min(0.5, (params.carpoolAdoptionPct / 100) * 0.5);
+  // 2. Public transit: High-efficiency transit displaces net ~70% car emissions per switched trip.
+  const transitFrac = Math.min(0.7, (params.transitSwitchPct / 100) * 0.7);
+  // 3. Cycling: Active transit displaces up to 65% of short commute VKT (scaled by days/5 work days).
+  const cyclingFrac = Math.min(0.65, Math.min(1, params.cyclingDaysPerWeek / 5) * 0.65);
 
-  // Combined capped VKT reduction (max 85% to account for essential travel)
-  const totalVktReductionFrac = Math.min(
-    0.85,
-    Math.max(0, carpoolVktReductionFrac + transitVktReductionFrac + cyclingVktReductionFrac)
-  );
+  // Non-overlapping combined displacement model:
+  // Displaced VKT is calculated using independent non-overlapping probability / successive mode displacement:
+  // net_reduction = 1 - (1 - f_carpool) * (1 - f_transit) * (1 - f_cycling)
+  // This ensures cumulative mode shifts never exceed physical bounds or double-count the same vehicle trip.
+  const combinedModalFrac = 1 - (1 - carpoolFrac) * (1 - transitFrac) * (1 - cyclingFrac);
+
+  // Maximum realistic displaced VKT cap of 85% to account for essential freight, medical, and emergency travel.
+  const totalVktReductionFrac = Math.min(0.85, Math.max(0, combinedModalFrac));
 
   const avoidedTransportCo2 = baselineTransportCo2 * totalVktReductionFrac;
   const avoidedIdlingCo2 =

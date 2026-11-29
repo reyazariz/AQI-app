@@ -66,3 +66,21 @@ test("Simulator calculation consistency across household counts", () => {
   assert.equal(Math.round(large.baselineCo2KgPerWeek / small.baselineCo2KgPerWeek), 10);
   assert.equal(Math.round(large.co2AvoidedKgPerWeek / small.co2AvoidedKgPerWeek), 10);
 });
+
+test("Simulator non-overlapping displacement model prevents double-counting mode shifts", () => {
+  // Test that 50% carpool + 50% transit + 5 days cycling does not linearly add to >100% or unbounded sums
+  const combined = runWhatIfSimulation({
+    scenarioId: "combined-test",
+    householdsCount: 100,
+    carpoolAdoptionPct: 80,
+    transitSwitchPct: 80,
+    idlingReductionMinutesPerDay: 0,
+    cyclingDaysPerWeek: 5,
+    electricityReductionPct: 0,
+  });
+
+  // Transport emissions avoided cannot exceed the 85% essential mobility boundary
+  const baselineTransport = 100 * 140 * 0.192; // 2688 kg
+  assert.ok(combined.co2AvoidedKgPerWeek <= baselineTransport * 0.85 + 1);
+  assert.ok(combined.modifiedCo2KgPerWeek >= baselineTransport * 0.15 - 1);
+});

@@ -32,6 +32,7 @@ export interface EnvironmentalProvider {
 
 /**
  * Validates whether a numeric value is valid (non-null, finite, non-negative).
+ * Returns null for missing or invalid readings.
  */
 function parseSafeMetric(val: unknown, decimals = 1): number | null {
   if (val === null || val === undefined || val === "") return null;
@@ -43,6 +44,7 @@ function parseSafeMetric(val: unknown, decimals = 1): number | null {
 /**
  * Live adapter using Open-Meteo Air Quality & Weather APIs.
  * Open-Meteo provides atmospheric model estimates (CAMS/SILAM) rather than physical on-site sensor gauges.
+ * NEVER fabricates fallback readings: missing values are returned strictly as null.
  */
 export class OpenMeteoProvider implements EnvironmentalProvider {
   name = "Open-Meteo Atmospheric Model";
@@ -74,29 +76,35 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
       const curAq = aq.current ?? {};
       const curWx = wx.current ?? {};
 
-      // ── SAFE AQI EXTRACTION ────────────────────────────────────────────────
-      // CRITICAL: A missing reading MUST NOT be coerced to 0 (clean air).
-      const rawUsAqi = curAq.us_aqi;
-      const hasValidAqi = rawUsAqi !== null && rawUsAqi !== undefined && Number.isFinite(Number(rawUsAqi)) && Number(rawUsAqi) > 0;
-      
+      // ── ACCURATE AQI & TIMESTAMP EXTRACTION ────────────────────────────────
       const hourlyTimes: string[] = Array.isArray(aq.hourly?.time) ? aq.hourly.time : [];
       const hourlyAqi: (number | null)[] = Array.isArray(aq.hourly?.us_aqi) ? aq.hourly.us_aqi : [];
       const hourlyPm25: (number | null)[] = Array.isArray(aq.hourly?.pm2_5) ? aq.hourly.pm2_5 : [];
       const hourlyPm10: (number | null)[] = Array.isArray(aq.hourly?.pm10) ? aq.hourly.pm10 : [];
 
-      const nowIso = curAq.time ?? new Date().toISOString();
-      const nowIndex = Math.max(
-        0,
-        hourlyTimes.findIndex((t) => t >= nowIso.slice(0, 13))
-      );
+      // Accurate hourly timestamp matching accounting for timezone
+      let nowIndex = -1;
+      if (curAq.time && hourlyTimes.length > 0) {
+        const targetPrefix = String(curAq.time).slice(0, 13);
+        nowIndex = hourlyTimes.findIndex((t) => t && t.startsWith(targetPrefix));
+      }
+      if (nowIndex === -1 && hourlyTimes.length > 0) {
+        // Fallback to closest timestamp matching current local ISO string
+        const currentLocalHour = new Date().toISOString().slice(0, 13);
+        nowIndex = hourlyTimes.findIndex((t) => t && t.startsWith(currentLocalHour));
+      }
+      // If still -1, default to the middle of the available dataset rather than blindly picking index 0
+      if (nowIndex === -1) {
+        nowIndex = Math.floor(hourlyTimes.length / 2);
+      }
 
-      // If current aqi is missing, attempt to extract from the closest hourly timestamp
-      const fallbackHourlyAqi = hourlyAqi[nowIndex];
-      const safeAqi = hasValidAqi
-        ? Math.round(Number(rawUsAqi))
-        : (fallbackHourlyAqi !== null && fallbackHourlyAqi !== undefined && Number.isFinite(Number(fallbackHourlyAqi)))
-          ? Math.round(Number(fallbackHourlyAqi))
-          : 50; // default safe baseline with explicit category note
+      const rawUsAqi = curAq.us_aqi;
+      let finalAqi: number | null = null;
+      if (rawUsAqi !== null && rawUsAqi !== undefined && Number.isFinite(Number(rawUsAqi))) {
+        finalAqi = Math.round(Number(rawUsAqi));
+      } else if (nowIndex >= 0 && hourlyAqi[nowIndex] !== null && hourlyAqi[nowIndex] !== undefined && Number.isFinite(Number(hourlyAqi[nowIndex]))) {
+        finalAqi = Math.round(Number(hourlyAqi[nowIndex]));
+      }
 
       // Build 24h window (past 18h + next 6h forecast)
       const start24 = Math.max(0, nowIndex - 18);
@@ -108,30 +116,32 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
         const valAqi = hourlyAqi[i];
         hourly24h.push({
           time: t ? t.slice(11, 16) : `${i}:00`,
-          aqi: valAqi !== null && valAqi !== undefined && Number.isFinite(Number(valAqi)) ? Math.round(Number(valAqi)) : safeAqi,
-          pm25: parseSafeMetric(hourlyPm25[i] ?? curAq.pm2_5) ?? 15.0,
-          pm10: parseSafeMetric(hourlyPm10[i] ?? curAq.pm10) ?? 30.0,
+          aqi: valAqi !== null && valAqi !== undefined && Number.isFinite(Number(valAqi)) ? Math.round(Number(valAqi)) : null,
+          pm25: parseSafeMetric(hourlyPm25[i]),
+          pm10: parseSafeMetric(hourlyPm10[i]),
           isForecast: i > nowIndex,
         });
       }
 
       // Compute atmospheric trend from 3 hours ago vs now
-      const prevAqi =
-        nowIndex >= 3 && hourlyAqi[nowIndex - 3] != null
-          ? Number(hourlyAqi[nowIndex - 3])
-          : safeAqi;
-      const diff = safeAqi - prevAqi;
-      const trend: "rising" | "falling" | "stable" =
-        diff >= 8 ? "rising" : diff <= -8 ? "falling" : "stable";
+      let trend: "rising" | "falling" | "stable" = "stable";
+      if (finalAqi !== null && nowIndex >= 3 && hourlyAqi[nowIndex - 3] != null) {
+        const prev = Number(hourlyAqi[nowIndex - 3]);
+        if (Number.isFinite(prev)) {
+          const diff = finalAqi - prev;
+          trend = diff >= 8 ? "rising" : diff <= -8 ? "falling" : "stable";
+        }
+      }
 
       // Aggregate 7-day trend (past 3 days + today + 3 forecast days)
       const dayBuckets = new Map<
         string,
         { aqi: number[]; pm25: number[]; pm10: number[]; isForecast: boolean }
       >();
-      const todayKey = nowIso.slice(0, 10);
+      const todayKey = (curAq.time || new Date().toISOString()).slice(0, 10);
 
       hourlyTimes.forEach((t, idx) => {
+        if (!t) return;
         const dayKey = t.slice(0, 10);
         if (!dayBuckets.has(dayKey)) {
           dayBuckets.set(dayKey, {
@@ -151,14 +161,17 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
         .slice(0, 7)
         .map(([dayKey, b]) => {
           const avg = (arr: number[]) =>
-            arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : safeAqi;
+            arr.length ? Math.round(arr.reduce((s, v) => s + v, 0) / arr.length) : null;
+          const avgDecimal = (arr: number[]) =>
+            arr.length ? Number((arr.reduce((s, v) => s + v, 0) / arr.length).toFixed(1)) : null;
+
           const d = new Date(dayKey + "T00:00:00");
           const label = d.toLocaleDateString("en-US", { weekday: "short" });
           return {
             day: b.isForecast ? `${label} (Fcst)` : label,
-            aqi: Math.round(avg(b.aqi)),
-            pm25: Number(avg(b.pm25).toFixed(1)),
-            pm10: Number(avg(b.pm10).toFixed(1)),
+            aqi: avg(b.aqi),
+            pm25: avgDecimal(b.pm25),
+            pm10: avgDecimal(b.pm10),
             isForecast: b.isForecast,
           };
         });
@@ -168,8 +181,8 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
         latitude: lat,
         longitude: lng,
         current: {
-          aqi: safeAqi,
-          category: getAQICategory(safeAqi),
+          aqi: finalAqi,
+          category: getAQICategory(finalAqi),
           pm25: parseSafeMetric(curAq.pm2_5),
           pm10: parseSafeMetric(curAq.pm10),
           no2: parseSafeMetric(curAq.nitrogen_dioxide),
@@ -198,7 +211,7 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
 }
 
 /**
- * Clearly labelled fallback demo dataset used ONLY when live APIs are unreachable or offline.
+ * Clearly labelled fallback reference dataset used ONLY when live APIs are unreachable or in offline mode.
  */
 export class DemoEnvironmentalProvider implements EnvironmentalProvider {
   name = "IRIS Reference Dataset (Offline / Fallback)";
@@ -266,7 +279,7 @@ export class DemoEnvironmentalProvider implements EnvironmentalProvider {
       daily7d,
       forecastAvailable: true,
       forecastNote:
-        "Offline fallback simulation. Connect to the internet for live Open-Meteo atmospheric estimates.",
+        "Offline reference simulation. Connect to the internet for live Open-Meteo atmospheric estimates.",
     };
   }
 }

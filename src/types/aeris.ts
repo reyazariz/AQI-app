@@ -4,10 +4,11 @@ export type AQICategory =
   | "Unhealthy for Sensitive Groups"
   | "Unhealthy"
   | "Very Unhealthy"
-  | "Hazardous";
+  | "Hazardous"
+  | "Unavailable";
 
 export interface PollutantReading {
-  aqi: number;
+  aqi: number | null;
   category: AQICategory;
   pm25: number | null;
   pm10: number | null;
@@ -27,17 +28,17 @@ export interface PollutantReading {
 
 export interface HourlyTrendPoint {
   time: string;
-  aqi: number;
-  pm25: number;
-  pm10: number;
+  aqi: number | null;
+  pm25: number | null;
+  pm10: number | null;
   isForecast?: boolean;
 }
 
 export interface DailyTrendPoint {
   day: string;
-  aqi: number;
-  pm25: number;
-  pm10: number;
+  aqi: number | null;
+  pm25: number | null;
+  pm10: number | null;
   isForecast?: boolean;
 }
 

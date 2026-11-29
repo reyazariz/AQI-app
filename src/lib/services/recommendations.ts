@@ -10,6 +10,11 @@ export function buildEnvironmentalSummary(
 ): string {
   const { current, locationName } = env;
   const aqi = current.aqi;
+
+  if (aqi === null || aqi === undefined) {
+    return `Environmental telemetry for ${locationName} is currently unavailable from regional atmospheric models. Recommendations are based on baseline household hygiene and indoor filtration.`;
+  }
+
   const pm25Text =
     current.pm25 != null ? `PM2.5 is ${current.pm25} µg/m³` : "PM2.5 is unavailable";
   const windText =
@@ -40,9 +45,12 @@ export function generateRecommendations(
   profile: HouseholdProfile
 ): RecommendationItem[] {
   const { current } = env;
-  const isHighPollution = current.aqi > 100;
-  const isSevere = current.aqi > 150;
+  const aqi = current.aqi;
+  const isHighPollution = aqi !== null && aqi > 100;
+  const isSevere = aqi !== null && aqi > 200;
   const sourceTag = `${current.sourceName} (${new Date(current.recordedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})`;
+
+  const aqiLabel = aqi !== null ? `AQI ${aqi}` : "AQI Unavailable";
 
   return [
     {
@@ -55,8 +63,8 @@ export function generateRecommendations(
         ? "Avoid unnecessary outdoor exercise during this high-pollution period and move workouts indoors."
         : "Schedule brisk walking or light outdoor exercise during mid-morning or afternoon.",
       reason: isHighPollution
-        ? `Elevated AQI (${current.aqi}) and higher breathing rates during exercise increase inhaled particulate exposure.`
-        : `Current AQI (${current.aqi}) indicates relatively low ambient particulate load.`,
+        ? `Elevated AQI (${aqiLabel}) and higher breathing rates during exercise increase inhaled particulate exposure.`
+        : `Current atmospheric levels (${aqiLabel}) support normal outdoor activity.`,
       alternative: isHighPollution
         ? "Low-impact indoor stretching, yoga, or home stationary cycling."
         : undefined,

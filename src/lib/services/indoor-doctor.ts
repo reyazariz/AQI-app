@@ -24,6 +24,15 @@ export function sanitizeRoomInput(raw: Partial<RoomInput>): RoomInput {
     ? (raw.ventilation as RoomInput["ventilation"])
     : "closed_windows";
 
+  // Strict MIME-type & base64 size validation (max 5MB)
+  let validPhotoUrl: string | undefined;
+  if (typeof raw.photoDataUrl === "string") {
+    const match = raw.photoDataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+    if (match && match[2].length <= 7 * 1024 * 1024) {
+      validPhotoUrl = raw.photoDataUrl;
+    }
+  }
+
   return {
     roomType,
     lengthM: Number(lengthM.toFixed(1)),
@@ -33,37 +42,54 @@ export function sanitizeRoomInput(raw: Partial<RoomInput>): RoomInput {
     ventilation,
     hasPurifier: Boolean(raw.hasPurifier),
     question: typeof raw.question === "string" ? raw.question.slice(0, 500) : undefined,
-    photoDataUrl: typeof raw.photoDataUrl === "string" && raw.photoDataUrl.startsWith("data:image/")
-      ? raw.photoDataUrl
-      : undefined,
+    photoDataUrl: validPhotoUrl,
   };
+}
+
+export interface PhotoAnalysisResult {
+  observations: string[];
+  isAiGenerated: boolean;
+  modelUsed?: string;
+  note: string;
 }
 
 /**
  * Server-side AI Gemini Vision inspection for uploaded room photos.
+ * Uses ONLY the server-side environment variable GEMINI_API_KEY.
+ * Never mislabels manual fallbacks as AI-generated observations.
  */
 export async function analyzeRoomPhotoWithAi(
   photoDataUrl: string,
-  roomType: string,
-  apiKey?: string
-): Promise<string[]> {
-  const effectiveKey = apiKey || process.env.GEMINI_API_KEY;
+  roomType: string
+): Promise<PhotoAnalysisResult> {
+  const effectiveKey = process.env.GEMINI_API_KEY;
   if (!effectiveKey) {
-    return [
-      "AI Vision inspection skipped: No server Gemini API key configured. Manual inspection advice provided below.",
-      "Check window frames and balcony sills for black soot deposition and draft leakage.",
-      "Ensure airflow paths to purifiers or fan intakes are free of curtain and furniture blockage.",
-    ];
+    return {
+      observations: [
+        "Manual guideline: Inspect horizontal shelves, baseboards, and curtain fabrics for visible dust sedimentation.",
+        "Manual guideline: Ensure at least 30 cm clearance around air purifier intake vents from furniture or drapes.",
+        "Manual guideline: Check window sills and exterior door thresholds for outdoor soot staining and draft leaks.",
+      ],
+      isAiGenerated: false,
+      note: "Standard inspection checklist provided (GEMINI_API_KEY is not configured on the server).",
+    };
   }
 
   try {
-    const match = photoDataUrl.match(/^data:(image\/[a-zA-Z+]+);base64,(.+)$/);
+    const match = photoDataUrl.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
     if (!match) {
-      return ["Provided image data was invalid or malformed."];
+      return {
+        observations: ["Provided image format is unsupported or malformed (supports JPEG, PNG, WEBP)."],
+        isAiGenerated: false,
+        note: "Image validation failed.",
+      };
     }
 
     const mimeType = match[1];
     const base64Data = match[2];
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(effectiveKey)}`;
     const prompt = `You are IRIS AI Indoor Air Doctor. Analyze this photograph of an indoor ${roomType}.
@@ -71,12 +97,12 @@ Identify:
 1. Dust reservoir hazards (heavy carpets, open shelving, drapes).
 2. Ventilation and window status (sealed, cracked, draft gaps).
 3. Airflow blockages around purifiers or AC units.
-4. Combustion or chemical hazards (candles, gas stove, aerosol sprays).
 Provide exactly 3 concise, bullet-pointed engineering observations (max 20 words each). Do not give medical diagnoses.`;
 
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
       body: JSON.stringify({
         contents: [
           {
@@ -86,9 +112,10 @@ Provide exactly 3 concise, bullet-pointed engineering observations (max 20 words
             ],
           },
         ],
-        generationConfig: { temperature: 0.3, maxOutputTokens: 300 },
+        generationConfig: { temperature: 0.25, maxOutputTokens: 300 },
       }),
     });
+    clearTimeout(timeout);
 
     if (res.ok) {
       const data = await res.json();
@@ -100,24 +127,33 @@ Provide exactly 3 concise, bullet-pointed engineering observations (max 20 words
           .filter((l) => l.length > 5)
           .slice(0, 3);
         if (lines.length > 0) {
-          return lines.map((l) => `AI Vision Observation: ${l}`);
+          return {
+            observations: lines.map((l) => `AI Vision: ${l}`),
+            isAiGenerated: true,
+            modelUsed: "gemini-2.5-flash",
+            note: "Verified AI vision analysis performed by server-side Gemini 2.5 Flash.",
+          };
         }
       }
     }
-  } catch {
-    // fallback gracefully
+  } catch (err: unknown) {
+    console.warn(`[IndoorDoctor] AI Vision upstream call failed: ${String(err)}`);
   }
 
-  return [
-    "AI Vision inspection completed: Verify window weatherstripping and keep purifier 30cm away from curtains.",
-    "Check soft fabric surfaces and bedding for dust mite resuspension during morning activity.",
-    "Ensure ducted exhaust operates freely without grease filter restriction.",
-  ];
+  return {
+    observations: [
+      "Manual check: Check window frames and balcony sills for black soot deposition and draft leakage.",
+      "Manual check: Ensure airflow paths to purifiers or fan intakes are free of curtain and furniture blockage.",
+      "Manual check: Damp-wipe horizontal surfaces weekly to minimize resuspension of settled PM10.",
+    ],
+    isAiGenerated: false,
+    note: "AI service was unreachable; displaying standard environmental inspection checklist.",
+  };
 }
 
 export function diagnoseIndoorRoom(
   rawInput: RoomInput,
-  outdoorAqi: number,
+  outdoorAqi: number | null,
   outdoorHumidityPct: number | null
 ): RoomDiagnosticResult {
   const input = sanitizeRoomInput(rawInput);
@@ -128,14 +164,16 @@ export function diagnoseIndoorRoom(
 
   // AHAM / EPA Standard CADR Sizing:
   // CADR (m³/h) = Room Volume (m³) × Desired Air Changes per Hour (ACH)
-  // Standard target: 4 ACH for clean baseline, 5 ACH for polluted conditions (AQI > 150)
-  const targetAch = outdoorAqi > 150 ? 5 : 4;
+  const isOutdoorHigh = outdoorAqi !== null && outdoorAqi > 100;
+  const isOutdoorSevere = outdoorAqi !== null && outdoorAqi > 150;
+  const targetAch = isOutdoorSevere ? 5 : 4;
   const recommendedCadrM3h = Math.round(volumeM3 * targetAch);
 
-  const isOutdoorHigh = outdoorAqi > 100;
-
   let ventilationGuidance = "";
-  if (isOutdoorHigh) {
+  if (outdoorAqi === null) {
+    ventilationGuidance =
+      "Outdoor air telemetry is currently unavailable. As a precautionary measure, keep windows closed if outdoor air appears hazy or odorous, and use indoor HEPA filtration.";
+  } else if (isOutdoorHigh) {
     ventilationGuidance =
       input.ventilation === "cross_ventilation" || input.ventilation === "single_window"
         ? `Outdoor AQI is elevated (${outdoorAqi}). Keep exterior windows closed to prevent smog infiltration. Rely on internal air circulation/HEPA filtration and use localized mechanical exhaust only briefly during cooking.`
@@ -220,10 +258,11 @@ export function diagnoseIndoorRoom(
   let answer: string | undefined;
   if (input.question && input.question.trim()) {
     const q = input.question.toLowerCase();
+    const aqiStr = outdoorAqi !== null ? String(outdoorAqi) : "currently unavailable";
     if (q.includes("window") || q.includes("open")) {
       answer = isOutdoorHigh
-        ? `Because outdoor AQI is currently ${outdoorAqi}, we do not recommend opening windows right now. Keep windows closed and rely on indoor filtration until outdoor levels improve.`
-        : `Outdoor AQI is ${outdoorAqi}, so a short 15–20 minute window opening is reasonable for fresh air exchange.`;
+        ? `Because outdoor AQI is currently elevated (${aqiStr}), we do not recommend opening windows right now. Keep windows closed and rely on indoor filtration until outdoor levels improve.`
+        : `Outdoor AQI is ${aqiStr}, so a short 15–20 minute window opening is reasonable for fresh air exchange.`;
     } else if (q.includes("purifier") || q.includes("cadr")) {
       answer = `For your ${areaSqFt} sq ft (${volumeM3} m³) ${input.roomType.replace("_", " ")}, look for a True HEPA (H13) purifier with a CADR of at least ${recommendedCadrM3h} m³/h to achieve ~${targetAch} air changes per hour.`;
     } else if (q.includes("plant")) {

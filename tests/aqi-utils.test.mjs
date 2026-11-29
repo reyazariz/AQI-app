@@ -17,6 +17,21 @@ test("AQI category calculation maps exact EPA bands", () => {
   assert.equal(getAQICategory(500), "Hazardous");
 });
 
+test("AQI category handles null, undefined, and non-finite values safely without falsifying as Good or Moderate", () => {
+  assert.equal(getAQICategory(null), "Unavailable");
+  assert.equal(getAQICategory(undefined), "Unavailable");
+  assert.equal(getAQICategory(NaN), "Unavailable");
+  assert.equal(getAQICategory(-5), "Unavailable");
+  assert.equal(getAQICategory(Infinity), "Unavailable");
+});
+
+test("AQI color token handles null and unavailable gracefully with neutral tokens", () => {
+  const nullToken = getAQIColorToken(null);
+  assert.equal(nullToken.accentHex, "#64748B");
+  assert.ok(nullToken.badgeBg.includes("slate"));
+  assert.equal(getAQICategory(null), "Unavailable");
+});
+
 test("AQI color token provides light-theme high-contrast color tokens", () => {
   const good = getAQIColorToken(25);
   assert.equal(good.accentHex, "#16A34A");

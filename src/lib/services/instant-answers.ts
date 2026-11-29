@@ -18,7 +18,9 @@ export function getInstantLocalAnswer(
   if (!q) return null;
 
   const loc = env?.locationName ?? profile.locationName ?? "Your location";
-  const aqi = env?.current.aqi ?? 75;
+  const rawAqi = env?.current.aqi;
+  const aqi = rawAqi ?? 75;
+  const aqiDisplay = rawAqi !== null && rawAqi !== undefined ? String(rawAqi) : "Unavailable";
   const category = env?.current.category ?? (aqi > 150 ? "Unhealthy" : aqi > 100 ? "Unhealthy for Sensitive Groups" : aqi > 50 ? "Moderate" : "Good");
   const pm25 = env?.current.pm25;
   const pm25Str = pm25 != null ? `${pm25} µg/m³` : "unavailable";
@@ -112,13 +114,13 @@ export function getInstantLocalAnswer(
 
   // 5. "Travel / commute / route / traffic / best time"
   if (q.includes("travel") || q.includes("commute") || q.includes("route") || q.includes("best time")) {
-    const hourly = env?.hourly24h ?? [];
+    const hourly = (env?.hourly24h ?? []).filter((pt) => pt.aqi !== null);
     const bestHour = hourly.length > 0
-      ? hourly.reduce((best, pt) => (pt.aqi < best.aqi ? pt : best), hourly[0])
-      : { time: "14:00", aqi };
+      ? hourly.reduce((best, pt) => ((pt.aqi as number) < (best.aqi as number) ? pt : best), hourly[0])
+      : { time: "14:00", aqi: aqi ?? 50 };
 
     return {
-      reply: `**🚗 Commute & Travel Guidance for ${loc}:**\n\n- **Best travel window**: Around **${bestHour.time}** when modeled AQI is lowest (~**${bestHour.aqi}** vs currently **${aqi}**).\n- **Vehicle AC**: Always set ventilation to **Recirculation mode** so your cabin filter cleans recirculated air rather than sucking in roadside exhaust.\n- **Route**: Check the **Exposure Map** tab to see real road alternatives that avoid heavy truck corridors.\n\n*Source: ${sourceLine}*`,
+      reply: `**🚗 Commute & Travel Guidance for ${loc}:**\n\n- **Best travel window**: Around **${bestHour.time}** when modeled AQI is lowest (~**${bestHour.aqi ?? "moderate"}** vs currently **${aqiDisplay}**).\n- **Vehicle AC**: Always set ventilation to **Recirculation mode** so your cabin filter cleans recirculated air rather than sucking in roadside exhaust.\n- **Route**: Check the **Exposure Map** tab to see real road alternatives that avoid heavy truck corridors.\n\n*Source: ${sourceLine}*`,
       source: "Instant Local Intelligence (Offline)",
     };
   }
