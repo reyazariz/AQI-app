@@ -94,6 +94,15 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
       const hourlyPm25: (number | null)[] = Array.isArray(aq.hourly?.pm2_5) ? aq.hourly.pm2_5 : [];
       const hourlyPm10: (number | null)[] = Array.isArray(aq.hourly?.pm10) ? aq.hourly.pm10 : [];
 
+      // Robust ISO timestamp validation for current telemetry
+      let safeRecordedAt = new Date().toISOString();
+      if (typeof curAq.time === "string" && curAq.time.trim()) {
+        const testDate = new Date(curAq.time);
+        if (!isNaN(testDate.getTime())) {
+          safeRecordedAt = testDate.toISOString();
+        }
+      }
+
       // Accurate hourly timestamp matching accounting for timezone
       let nowIndex = -1;
       if (curAq.time && hourlyTimes.length > 0) {
@@ -110,14 +119,12 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
         finalAqi = Math.round(Number(hourlyAqi[nowIndex]));
       }
 
-      // Build 24h window (past 18h + next 6h forecast) centered around nowIndex when available
-      let start24 = 0;
-      let end24 = 0;
+      // Build 24h window (past 18h + next 6h forecast) centered around verified nowIndex
       const hourly24h: HourlyTrendPoint[] = [];
 
       if (nowIndex >= 0) {
-        start24 = Math.max(0, nowIndex - 18);
-        end24 = Math.min(hourlyTimes.length, start24 + 24);
+        const start24 = Math.max(0, nowIndex - 18);
+        const end24 = Math.min(hourlyTimes.length, start24 + 24);
         for (let i = start24; i < end24; i++) {
           const t = hourlyTimes[i];
           const valAqi = hourlyAqi[i];
@@ -129,24 +136,8 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
             isForecast: i > nowIndex,
           });
         }
-      } else {
-        // If nowIndex === -1 (unable to identify current hour reliably), take the most recent available 24 hours
-        // and clearly mark isForecast as false rather than guessing future/past boundary.
-        const total = hourlyTimes.length;
-        start24 = Math.max(0, total - 24);
-        end24 = total;
-        for (let i = start24; i < end24; i++) {
-          const t = hourlyTimes[i];
-          const valAqi = hourlyAqi[i];
-          hourly24h.push({
-            time: t ? t.slice(11, 16) : `${i}:00`,
-            aqi: valAqi !== null && valAqi !== undefined && Number.isFinite(Number(valAqi)) ? Math.round(Number(valAqi)) : null,
-            pm25: parseSafeMetric(hourlyPm25[i]),
-            pm10: parseSafeMetric(hourlyPm10[i]),
-            isForecast: false,
-          });
-        }
       }
+      // When nowIndex === -1, hourly24h remains empty to avoid misrepresenting an uncertain window as a verified 24h trend.
 
       // Compute atmospheric trend from 3 hours ago vs now
       let trend: "rising" | "falling" | "stable" = "stable";
@@ -217,17 +208,17 @@ export class OpenMeteoProvider implements EnvironmentalProvider {
           humidityPct: curWx.relative_humidity_2m != null ? Math.round(Number(curWx.relative_humidity_2m)) : null,
           windSpeedKmh: curWx.wind_speed_10m != null ? parseSafeMetric(curWx.wind_speed_10m) : null,
           trend,
-          recordedAt: curAq.time
-            ? new Date(curAq.time).toISOString()
-            : new Date().toISOString(),
+          recordedAt: safeRecordedAt,
           sourceName: "Open-Meteo Regional Atmospheric Model",
           isDemoData: false,
         },
         hourly24h,
         daily7d,
-        forecastAvailable: daily7d.some((d) => d.isForecast),
+        forecastAvailable: nowIndex >= 0 && daily7d.some((d) => d.isForecast),
         forecastNote:
-          "Atmospheric model-based estimate derived from Copernicus/CAMS regional simulation, not direct physical station measurements.",
+          nowIndex >= 0
+            ? "Atmospheric model-based estimate derived from Copernicus/CAMS regional simulation, not direct physical station measurements."
+            : "Notice: Real-time atmospheric hourly trend alignment could not be verified against upstream telemetry; trend is marked uncertain to prevent historical misrepresentation.",
       };
     } finally {
       clearTimeout(timeout);

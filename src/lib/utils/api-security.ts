@@ -83,16 +83,32 @@ export async function readBoundedJson<T = unknown>(
 }
 
 /**
- * Extracts client IP safely: only trusts x-forwarded-for if TRUST_PROXY is enabled.
+ * Extracts client IP safely:
+ * Only uses proxy-provided headers (x-forwarded-for, x-real-ip) if TRUST_PROXY is explicitly enabled.
+ * When TRUST_PROXY is NOT enabled, proxy headers are completely ignored, preventing spoofed header bypass.
  */
-export function getClientIp(req: NextRequest | { headers: { get: (name: string) => string | null } }): string {
+export function getClientIp(
+  req: NextRequest | { headers: { get: (name: string) => string | null }; ip?: string }
+): string {
   const trustProxy = process.env.TRUST_PROXY === "true";
+
   if (trustProxy) {
     const forwarded = req.headers.get("x-forwarded-for");
     if (forwarded) {
-      return forwarded.split(",")[0].trim();
+      const clientIp = forwarded.split(",")[0].trim();
+      if (clientIp) return clientIp;
+    }
+    const realIp = req.headers.get("x-real-ip");
+    if (realIp && realIp.trim()) {
+      return realIp.trim();
     }
   }
-  // Default to standard remote IP or client header
-  return req.headers.get("x-real-ip") || "local-client";
+
+  // When not behind a trusted proxy, never trust client-supplied headers.
+  // Use direct socket remote address if available from NextRequest / runtime.
+  if ("ip" in req && typeof req.ip === "string" && req.ip.trim()) {
+    return req.ip.trim();
+  }
+
+  return "direct-client";
 }

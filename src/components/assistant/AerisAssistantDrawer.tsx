@@ -75,6 +75,64 @@ export function AerisAssistantDrawer({
 
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+
+  // Focus trap, Escape key handling, and focus restoration
+  useEffect(() => {
+    if (!open) return;
+
+    if (typeof document !== "undefined" && document.activeElement instanceof HTMLElement) {
+      previouslyFocusedRef.current = document.activeElement;
+    }
+
+    const timer = setTimeout(() => {
+      const drawer = drawerRef.current;
+      if (!drawer) return;
+      const focusableSelector = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+      const focusables = drawer.querySelectorAll<HTMLElement>(focusableSelector);
+      if (focusables.length > 0) {
+        focusables[0].focus();
+      }
+    }, 50);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+
+      if (e.key === "Tab") {
+        const drawer = drawerRef.current;
+        if (!drawer) return;
+        const focusableSelector = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+        const elements = drawer.querySelectorAll<HTMLElement>(focusableSelector);
+        if (elements.length === 0) return;
+        const first = elements[0];
+        const last = elements[elements.length - 1];
+
+        if (e.shiftKey) {
+          if (document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("keydown", handleKeyDown);
+      previouslyFocusedRef.current?.focus();
+    };
+  }, [open, onClose]);
 
   useEffect(() => {
     if (activeEntry || aiStreamingText) {
@@ -278,6 +336,7 @@ export function AerisAssistantDrawer({
       />
 
       <aside
+        ref={drawerRef}
         className="relative z-10 w-full max-w-lg liquid-glass-floating border-l border-[#D9E8F5] flex flex-col h-full shadow-2xl"
         role="dialog"
         aria-modal="true"
@@ -505,7 +564,7 @@ export function AerisAssistantDrawer({
               </div>
 
               {(sendingAi || aiStreamingText) && (
-                <div className="rounded-2xl liquid-glass p-4 space-y-2.5">
+                <div className="rounded-2xl liquid-glass p-4 space-y-2.5" role="status" aria-live="polite">
                   <div className="flex items-center justify-between text-xs text-[#17365D] font-semibold">
                     <span className="flex items-center gap-1.5">
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />

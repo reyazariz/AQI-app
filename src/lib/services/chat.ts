@@ -70,116 +70,73 @@ Respond concisely, in a friendly and informative tone. Use markdown formatting.`
     const requestBody = {
       systemInstruction: { parts: [{ text: systemContext }] },
       contents,
-      generationConfig: { temperature: 0.45, maxOutputTokens: 700, topP: 0.9 },
-      safetySettings: [
-        { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_NONE" },
-        { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_NONE" },
-        { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_NONE" },
-        { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_NONE" },
-      ],
+      generationConfig: {
+        temperature: 0.45,
+        maxOutputTokens: 700,
+        topP: 0.9,
+        thinkingConfig: { thinkingBudget: 0 },
+      },
     };
 
-    // Model fallback chain — fastest Flash models first, thinking budget disabled for speed
+    // Supported verified models: gemini-2.0-flash (primary), gemini-1.5-flash (fallback)
     const MODELS = [
-      { id: "gemini-2.5-flash",        label: "Gemini 2.5 Flash" },
-      { id: "gemini-2.5-flash-lite",   label: "Gemini 2.5 Flash Lite" },
-      { id: "gemini-3.8-flash",        label: "Gemini 3.8 Flash" },
-      { id: "gemini-2.0-flash",        label: "Gemini 2.0 Flash" },
-      { id: "gemini-1.5-flash",        label: "Gemini 1.5 Flash" },
+      { id: "gemini-2.0-flash", label: "Gemini 2.0 Flash" },
+      { id: "gemini-1.5-flash", label: "Gemini 1.5 Flash" },
     ];
-
-    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-    const requestStartTime = Date.now();
-    console.log(`[IRIS Backend] Chat request started at ${new Date(requestStartTime).toISOString()}`);
 
     for (const model of MODELS) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model.id}:generateContent?key=${encodeURIComponent(effectiveKey)}`;
+      const ctrl = new AbortController();
+      const timeoutId = setTimeout(() => ctrl.abort(), 9000); // 9-second timeout per attempt
 
-      let lastStatus = 0;
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: ctrl.signal,
+          body: JSON.stringify(requestBody),
+        });
 
-      // Fail-fast: at most 2 attempts per model with short delay
-      for (let attempt = 0; attempt < 2; attempt++) {
-        try {
-          const callStart = Date.now();
-          const res = await fetch(url, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              ...requestBody,
-              generationConfig: {
-                ...requestBody.generationConfig,
-                thinkingConfig: { thinkingBudget: 0 },
-              },
-            }),
-          });
-
-          lastStatus = res.status;
+        if (res.ok) {
           const rawBody = await res.text();
-          const callDuration = Date.now() - callStart;
-
-          if (res.ok) {
-            let data: Record<string, unknown>;
-            try { data = JSON.parse(rawBody); } catch { data = {}; }
-            const text: string | undefined =
-              (data as { candidates?: { content?: { parts?: { text?: string }[] } }[] })
-                ?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (text && text.trim()) {
-              const totalDuration = Date.now() - requestStartTime;
-              console.log(`[IRIS Backend] ${model.label} success: callDuration=${callDuration}ms, totalDuration=${totalDuration}ms`);
-              return { reply: text.trim(), sources: [sourceLine, model.label], usedLlm: true };
-            }
-            const finishReason =
-              (data as { candidates?: { finishReason?: string }[] })
-                ?.candidates?.[0]?.finishReason;
-            if (finishReason && finishReason !== "STOP") {
-              return {
-                reply: `IRIS response was filtered (${finishReason}). Please rephrase your question.`,
-                sources: [sourceLine],
-                usedLlm: false,
-              };
-            }
-            break;
+          let data: Record<string, unknown>;
+          try { data = JSON.parse(rawBody); } catch { data = {}; }
+          const text: string | undefined =
+            (data as { candidates?: { content?: { parts?: { text?: string }[] } }[] })
+              ?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (text && text.trim()) {
+            return { reply: text.trim(), sources: [sourceLine, model.label], usedLlm: true };
           }
-
-          // 503 / 429 — short wait and fail-fast retry
-          if (res.status === 503 || res.status === 429) {
-            console.warn(`[IRIS Backend] ${model.id} returned ${res.status}. Attempt ${attempt + 1}/2. Wait 800ms...`);
-            if (attempt === 0) {
-              await sleep(800);
-              continue;
-            }
-            break; // Move to next model immediately after 1 retry
+          const finishReason =
+            (data as { candidates?: { finishReason?: string }[] })
+              ?.candidates?.[0]?.finishReason;
+          if (finishReason && finishReason !== "STOP") {
+            return {
+              reply: "The clean-air response was filtered by safety guidelines. Please rephrase your query.",
+              sources: [sourceLine],
+              usedLlm: false,
+            };
           }
-
-          // 404 — model not found, skip immediately
-          if (res.status === 404) break;
-
-          // Other 4xx — auth/key error, fail fast without loop
-          return {
-            reply: `⚠️ Gemini API error (${res.status}): ${rawBody.slice(0, 300)}\n\nCheck your API key and ensure the **Generative Language API** is enabled in Google Cloud Console.`,
-            sources: [],
-            usedLlm: false,
-          };
-
-        } catch {
-          if (attempt === 1) break;
-          await sleep(600);
+        } else if (res.status === 400 || res.status === 401 || res.status === 403) {
+          // Authentication or credential failure: fail fast without leaking credentials or raw payloads
+          console.warn(`[IRIS Chat] Gemini API authorization failed (${res.status}). Falling back to local intelligence.`);
+          break;
         }
+      } catch (err: unknown) {
+        const isAbort = (err as { name?: string })?.name === "AbortError";
+        console.warn(`[IRIS Chat] Upstream call to ${model.id} ${isAbort ? "timed out (9s limit)" : "failed"}.`);
+      } finally {
+        clearTimeout(timeoutId);
       }
-
-      console.warn(`[IRIS Backend] Model ${model.id} failed (${lastStatus}), trying fallback model…`);
     }
 
-    // All models exhausted
-    return {
-      reply: `⚠️ IRIS could not reach Gemini right now — all models are temporarily overloaded or unavailable.\n\n**What to try:**\n1. Wait 15–30 seconds and send your message again.\n2. Check [Google AI Studio status](https://status.cloud.google.com/).\n3. Verify your key has the **Generative Language API** enabled.\n\n*In the meantime, IRIS built-in mode can answer questions about AQI, ventilation, routes and indoor air. Just ask!*`,
-      sources: [],
-      usedLlm: false,
-    };
+    // If external model call fails or times out, smoothly fall through to built-in local intelligence below
   }
 
   // --- OpenAI ---
   if (effectiveKey && provider === "openai") {
+    const ctrl = new AbortController();
+    const timeoutId = setTimeout(() => ctrl.abort(), 9000);
     try {
       const res = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
@@ -187,6 +144,7 @@ Respond concisely, in a friendly and informative tone. Use markdown formatting.`
           "Content-Type": "application/json",
           Authorization: `Bearer ${effectiveKey}`,
         },
+        signal: ctrl.signal,
         body: JSON.stringify({
           model: "gpt-4o-mini",
           messages: [
@@ -210,20 +168,12 @@ Respond concisely, in a friendly and informative tone. Use markdown formatting.`
             usedLlm: true,
           };
         }
-      } else {
-        const errText = await res.text();
-        return {
-          reply: `⚠️ OpenAI API error (${res.status}): ${errText.slice(0, 200)}`,
-          sources: [],
-          usedLlm: false,
-        };
       }
-    } catch (e) {
-      return {
-        reply: `⚠️ Failed to reach OpenAI API: ${String(e).slice(0, 200)}`,
-        sources: [],
-        usedLlm: false,
-      };
+    } catch (err: unknown) {
+      const isAbort = (err as { name?: string })?.name === "AbortError";
+      console.warn(`[IRIS Chat] OpenAI upstream call ${isAbort ? "timed out" : "failed"}. Falling back to local intelligence.`);
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 

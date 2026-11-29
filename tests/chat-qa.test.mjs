@@ -65,3 +65,61 @@ test("Instant answers respond with zero latency and safety-first advice without 
   assert.ok(runAns);
   assert.ok(runAns.reply.toLowerCase().includes("indoors"));
 });
+
+test("Assistant: getInstantLocalAnswer provides deterministic clean air guidance without external APIs", () => {
+  const env = {
+    locationName: "London",
+    latitude: 51.5,
+    longitude: -0.12,
+    current: {
+      aqi: 45,
+      category: "Good",
+      pm25: 10.0,
+      pm10: 18.0,
+      no2: 20.0,
+      o3: 35.0,
+      co: 300,
+      temperatureC: 15,
+      humidityPct: 60,
+      windSpeedKmh: 12,
+      trend: "stable",
+      recordedAt: new Date().toISOString(),
+      sourceName: "Open-Meteo",
+      isDemoData: false,
+    },
+    hourly24h: [],
+    daily7d: [],
+    forecastAvailable: true,
+    forecastNote: "",
+  };
+
+  const profile = {
+    id: "p2",
+    name: "London Family",
+    locationName: "London",
+    latitude: 51.5,
+    longitude: -0.12,
+    familySize: 2,
+    hasSensitiveMembers: false,
+    homeType: "house",
+    hasPurifier: false,
+    ventilationType: "natural",
+    transportPreference: "public_transit",
+    morningRoutineTime: "07:30",
+    commuteTime: "08:30",
+    returnTime: "17:30",
+    lifestyleNotes: "",
+    onboarded: true,
+  };
+
+  // Safe outdoor conditions check
+  const outdoorAns = getInstantLocalAnswer("is it safe to go outside?", env, profile);
+  assert.ok(outdoorAns);
+  assert.ok(outdoorAns.reply.includes("favorable") || outdoorAns.reply.includes("safe"));
+  assert.ok(outdoorAns.source.includes("Instant"));
+
+  // Purifier sizing check
+  const purifierAns = getInstantLocalAnswer("how do i size an air purifier?", env, profile);
+  assert.ok(purifierAns);
+  assert.ok(purifierAns.reply.includes("CADR"));
+});

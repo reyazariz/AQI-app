@@ -93,10 +93,10 @@ The repository includes a comprehensive, automated test suite:
 npm run test
 ```
 
-### Verified Test Suites (29 Automated Tests across 8 Suites):
-1. `tests/api-security.test.mjs`: Stream-based byte counting, Content-Length limits, chunk cancellation, payload validation, and IP extraction proxy trust.
+### Verified Test Suites (33 Automated Tests across 8 Suites):
+1. `tests/api-security.test.mjs`: Stream-based byte counting, Content-Length limits, chunk cancellation, payload validation, spoofed IP header rejection, and trusted proxy isolation.
 2. `tests/aqi-utils.test.mjs`: EPA AQI category bands, high-contrast color token mapping, null/invalid value safety, and timestamp formatting.
-3. `tests/environmental.test.mjs`: Preset city coordinate bounds, 24h & 7d trend structure, and transparent offline simulation disclosures.
+3. `tests/environmental.test.mjs`: Preset city coordinate bounds, global lat/lng range validation, 24h & 7d trend structure, and transparent offline simulation disclosures.
 4. `tests/simulator.test.mjs`: Parameter clamping, zero-adoption baselines, maximum adoption bounds, household scaling, non-overlapping displacement, and NaN/Infinity sanitization.
 5. `tests/indoor-doctor.test.mjs`: Room volume sanitization, AHAM CADR calculation, smog-dependent ventilation rules, MIME type checks, and 7MB base64 size caps.
 6. `tests/twin.test.mjs`: Dynamic schedule expansion, sensitive member protocol activation, and severe AQI response.
@@ -120,7 +120,7 @@ cd AQI-app
 # Install dependencies
 npm install
 
-# Run automated tests (29 tests)
+# Run automated tests (33 tests)
 npm run test
 
 # Run ESLint

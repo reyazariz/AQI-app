@@ -96,13 +96,13 @@ export async function POST(req: NextRequest) {
 Location: ${loc}, Current AQI: ${aqi} (${env.current.category || "unknown"}), PM2.5: ${env.current.pm25 ?? "N/A"} µg/m³.
 Provide a concise, direct, and actionable answer under 180 words using markdown.`;
 
-        const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+        const models = ["gemini-2.0-flash", "gemini-1.5-flash"];
         
         for (const model of models) {
+          const ctrl = new AbortController();
+          const timeoutId = setTimeout(() => ctrl.abort(), 10000); // 10s timeout
           try {
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(serverKey)}`;
-            const ctrl = new AbortController();
-            const timeoutId = setTimeout(() => ctrl.abort(), 10000); // 10s timeout
 
             const upstreamRes = await fetch(url, {
               method: "POST",
@@ -120,7 +120,6 @@ Provide a concise, direct, and actionable answer under 180 words using markdown.
                 generationConfig: { temperature: 0.5, maxOutputTokens: 600, thinkingConfig: { thinkingBudget: 0 } },
               }),
             });
-            clearTimeout(timeoutId);
 
             if (upstreamRes.ok && upstreamRes.body) {
               return new Response(upstreamRes.body, {
@@ -132,7 +131,9 @@ Provide a concise, direct, and actionable answer under 180 words using markdown.
               });
             }
           } catch {
-            // try fallback model
+            // try next supported model
+          } finally {
+            clearTimeout(timeoutId);
           }
         }
       }

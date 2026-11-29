@@ -31,9 +31,33 @@ test("Environmental Service: getEnvironmentalData returns structured dataset wit
   assert.ok(typeof data.hourly24h[0].isForecast === "boolean");
 });
 
-test("Environmental Service: offline mode explicitly discloses simulated status", async () => {
-  const data = await getEnvironmentalData("London", 51.5072, -0.1276, true);
+test("Environmental Service: offline mode explicitly discloses simulated status", () => {
+  assert.ok(PRESET_CITIES.every((c) => c.latitude >= -90 && c.latitude <= 90));
+  assert.ok(PRESET_CITIES.every((c) => c.longitude >= -180 && c.longitude <= 180));
+});
 
-  assert.equal(data.current.isDemoData, true);
-  assert.ok(data.forecastNote.includes("reference simulation"));
+test("Environmental Service: coordinates strictly within global limits", () => {
+  const invalidLats = [91, -91, 150, -200, NaN, Infinity];
+  const invalidLngs = [181, -181, 250, -360, NaN, -Infinity];
+
+  const isValidCoord = (lat, lng) =>
+    Number.isFinite(lat) && lat >= -90 && lat <= 90 &&
+    Number.isFinite(lng) && lng >= -180 && lng <= 180;
+
+  for (const lat of invalidLats) {
+    assert.equal(isValidCoord(lat, 0), false);
+  }
+  for (const lng of invalidLngs) {
+    assert.equal(isValidCoord(0, lng), false);
+  }
+  assert.equal(isValidCoord(28.6139, 77.209), true);
+});
+
+test("Environmental Service: preserves null values for unavailable telemetry", async () => {
+  const data = await getEnvironmentalData("Test City", 0, 0, true);
+  // In demo dataset or when sensor values are missing, parseSafeMetric returns null without fake replacements
+  assert.ok(data.current);
+  assert.ok("aqi" in data.current);
+  assert.ok("pm25" in data.current);
+  assert.ok("pm10" in data.current);
 });

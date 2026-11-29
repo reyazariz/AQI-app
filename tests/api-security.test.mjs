@@ -87,23 +87,48 @@ test("API Security: readBoundedJson rejects missing body with 400", async () => 
   assert.equal(errorResponse.status, 400);
 });
 
-test("API Security: getClientIp only trusts x-forwarded-for when TRUST_PROXY is true", () => {
-  const req = {
+test("API Security: getClientIp rejects spoofed headers when TRUST_PROXY is disabled", () => {
+  delete process.env.TRUST_PROXY;
+
+  const spoofedReq = {
     headers: {
       get: (k) => {
-        if (k.toLowerCase() === "x-forwarded-for") return "203.0.113.195, 70.41.3.18";
-        if (k.toLowerCase() === "x-real-ip") return "192.0.2.1";
+        if (k.toLowerCase() === "x-forwarded-for") return "1.2.3.4, 5.6.7.8";
+        if (k.toLowerCase() === "x-real-ip") return "9.10.11.12";
         return null;
       },
     },
+    ip: "198.51.100.22",
   };
 
-  // Without TRUST_PROXY
-  delete process.env.TRUST_PROXY;
-  assert.equal(getClientIp(req), "192.0.2.1");
+  // Must ignore spoofed headers and use real socket remote IP
+  assert.equal(getClientIp(spoofedReq), "198.51.100.22");
 
-  // With TRUST_PROXY=true
+  // If socket remote IP is unavailable, fallback to direct-client, never spoofed header
+  const noIpReq = {
+    headers: {
+      get: (k) => (k.toLowerCase() === "x-forwarded-for" ? "1.2.3.4" : null),
+    },
+  };
+  assert.equal(getClientIp(noIpReq), "direct-client");
+});
+
+test("API Security: getClientIp parses trusted proxy headers only when TRUST_PROXY is true", () => {
   process.env.TRUST_PROXY = "true";
-  assert.equal(getClientIp(req), "203.0.113.195");
+
+  const reqWithForwarded = {
+    headers: {
+      get: (k) => (k.toLowerCase() === "x-forwarded-for" ? "203.0.113.195, 70.41.3.18" : null),
+    },
+  };
+  assert.equal(getClientIp(reqWithForwarded), "203.0.113.195");
+
+  const reqWithRealIp = {
+    headers: {
+      get: (k) => (k.toLowerCase() === "x-real-ip" ? "198.51.100.5" : null),
+    },
+  };
+  assert.equal(getClientIp(reqWithRealIp), "198.51.100.5");
+
   delete process.env.TRUST_PROXY;
 });
