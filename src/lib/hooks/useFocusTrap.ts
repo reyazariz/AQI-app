@@ -22,6 +22,11 @@ export function useFocusTrap<T extends HTMLElement = HTMLElement>({
 }: UseFocusTrapOptions) {
   const containerRef = useRef<T | null>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const onEscapeRef = useRef(onEscape);
+
+  useEffect(() => {
+    onEscapeRef.current = onEscape;
+  }, [onEscape]);
 
   useEffect(() => {
     if (!active) return;
@@ -41,9 +46,9 @@ export function useFocusTrap<T extends HTMLElement = HTMLElement>({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (onEscape) {
+        if (onEscapeRef.current) {
           e.preventDefault();
-          onEscape();
+          onEscapeRef.current();
         }
         return;
       }
@@ -76,7 +81,7 @@ export function useFocusTrap<T extends HTMLElement = HTMLElement>({
       window.removeEventListener("keydown", handleKeyDown);
       previouslyFocusedRef.current?.focus();
     };
-  }, [active, onEscape, autoFocusDelay]);
+  }, [active, autoFocusDelay]);
 
   return containerRef;
 }
