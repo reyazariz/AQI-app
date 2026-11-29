@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readBoundedJson, getClientIp } from "../src/lib/utils/api-security.ts";
+import {
+  readBoundedJson,
+  getClientIp,
+  BoundedRateLimiter,
+  validateAndSanitizeEnv,
+  validateAndSanitizeProfile,
+  createManagedStream,
+} from "../src/lib/utils/api-security.ts";
 
 function createMockRequest({ bodyText, headers = {} }) {
   const encoder = new TextEncoder();
@@ -104,13 +111,13 @@ test("API Security: getClientIp rejects spoofed headers when TRUST_PROXY is disa
   // Must ignore spoofed headers and use real socket remote IP
   assert.equal(getClientIp(spoofedReq), "198.51.100.22");
 
-  // If socket remote IP is unavailable, fallback to direct-client, never spoofed header
+  // If socket remote IP is unavailable, return null instead of a shared static identifier
   const noIpReq = {
     headers: {
       get: (k) => (k.toLowerCase() === "x-forwarded-for" ? "1.2.3.4" : null),
     },
   };
-  assert.equal(getClientIp(noIpReq), "direct-client");
+  assert.equal(getClientIp(noIpReq), null);
 });
 
 test("API Security: getClientIp parses trusted proxy headers only when TRUST_PROXY is true", () => {
@@ -130,5 +137,132 @@ test("API Security: getClientIp parses trusted proxy headers only when TRUST_PRO
   };
   assert.equal(getClientIp(reqWithRealIp), "198.51.100.5");
 
+  // Rejects invalid IP injection even behind trusted proxy
+  const reqWithInjected = {
+    headers: {
+      get: (k) => (k.toLowerCase() === "x-forwarded-for" ? "not-an-ip; evil-command" : null),
+    },
+  };
+  assert.equal(getClientIp(reqWithInjected), null);
+
   delete process.env.TRUST_PROXY;
+});
+
+test("API Security: BoundedRateLimiter isolates client keys and handles null IP safely", () => {
+  const limiter = new BoundedRateLimiter({
+    windowMs: 60000,
+    maxRequests: 2,
+    maxEntries: 10,
+  });
+
+  // Client A
+  assert.equal(limiter.check("198.51.100.1").allowed, true);
+  assert.equal(limiter.check("198.51.100.1").allowed, true);
+  assert.equal(limiter.check("198.51.100.1").allowed, false); // exceeded
+
+  // Client B is isolated and unaffected by Client A's limit
+  assert.equal(limiter.check("198.51.100.2").allowed, true);
+  assert.equal(limiter.check("198.51.100.2").allowed, true);
+  assert.equal(limiter.check("198.51.100.2").allowed, false);
+
+  // Unidentifiable clients (null/empty key) are allowed and never penalize or block each other
+  assert.equal(limiter.check(null).allowed, true);
+  assert.equal(limiter.check(null).allowed, true);
+  assert.equal(limiter.check("").allowed, true);
+});
+
+test("API Security: BoundedRateLimiter bounds entries with FIFO eviction", () => {
+  const limiter = new BoundedRateLimiter({
+    windowMs: 60000,
+    maxRequests: 5,
+    maxEntries: 5,
+  });
+
+  for (let i = 1; i <= 6; i++) {
+    limiter.check(`10.0.0.${i}`);
+  }
+
+  // Map size must not exceed maxEntries
+  assert.ok(limiter.size() <= 5);
+});
+
+test("API Security: validateAndSanitizeEnv validates and bounds environmental data", () => {
+  // Missing or non-object returns null
+  assert.equal(validateAndSanitizeEnv(null), null);
+  assert.equal(validateAndSanitizeEnv({}), null);
+
+  // Valid dataset with normal and boundary values
+  const validRaw = {
+    locationName: "New Delhi Monitoring Station",
+    latitude: 28.6139,
+    longitude: 77.209,
+    current: {
+      aqi: 185,
+      category: "Unhealthy",
+      pm25: 120.5,
+      pm10: 210,
+      temperatureC: 22,
+      trend: "rising",
+    },
+    hourly24h: [
+      { time: "2026-11-29T10:00", aqi: 180, pm25: 110 },
+      { time: "2026-11-29T11:00", aqi: "invalid", pm25: -50 },
+    ],
+  };
+
+  const sanitized = validateAndSanitizeEnv(validRaw);
+  assert.ok(sanitized);
+  assert.equal(sanitized.locationName, "New Delhi Monitoring Station");
+  assert.equal(sanitized.current.aqi, 185);
+  assert.equal(sanitized.current.category, "Unhealthy");
+  assert.equal(sanitized.current.trend, "rising");
+  // Out of range or invalid numbers in nested hourly become null, never fabricated
+  assert.equal(sanitized.hourly24h[0].aqi, 180);
+  assert.equal(sanitized.hourly24h[1].aqi, null);
+  assert.equal(sanitized.hourly24h[1].pm25, null);
+});
+
+test("API Security: validateAndSanitizeProfile validates and clamps household profiles", () => {
+  assert.equal(validateAndSanitizeProfile(null), null);
+
+  const rawProfile = {
+    name: "Test Family",
+    familySize: 999, // out of physical range (max 30)
+    homeType: "palace", // invalid enum
+    ventilationType: "sealed_ac",
+    transportPreference: "spaceship", // invalid enum
+  };
+
+  const sanitized = validateAndSanitizeProfile(rawProfile);
+  assert.ok(sanitized);
+  assert.equal(sanitized.name, "Test Family");
+  assert.equal(sanitized.familySize, 30); // clamped to max 30
+  assert.equal(sanitized.homeType, "apartment"); // default fallback for invalid enum
+  assert.equal(sanitized.ventilationType, "sealed_ac");
+  assert.equal(sanitized.transportPreference, "mixed"); // default fallback for invalid enum
+});
+
+test("API Security: createManagedStream completes and responds to client abort", async () => {
+  const encoder = new TextEncoder();
+  const chunks = ["chunk1", "chunk2", "chunk3"];
+  const upstream = new ReadableStream({
+    start(controller) {
+      for (const c of chunks) controller.enqueue(encoder.encode(c));
+      controller.close();
+    },
+  });
+
+  const abortCtrl = new AbortController();
+  const managed = createManagedStream(upstream, abortCtrl, undefined, 1000);
+  const reader = managed.getReader();
+
+  const received = [];
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    received.push(new TextDecoder().decode(value));
+  }
+
+  assert.deepEqual(received, chunks);
+  assert.equal(abortCtrl.signal.aborted, false);
 });

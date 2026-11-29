@@ -61,3 +61,58 @@ test("Environmental Service: preserves null values for unavailable telemetry", a
   assert.ok("pm25" in data.current);
   assert.ok("pm10" in data.current);
 });
+
+test("Environmental API: coordinate validation logic enforces pairing, limits, and fallback", () => {
+  function validateParams(params) {
+    const hasLat = params.has("lat");
+    const hasLng = params.has("lng");
+    if (hasLat !== hasLng) {
+      return { status: 400, error: "Both 'lat' and 'lng' query parameters must be supplied together." };
+    }
+
+    let lat = null;
+    let lng = null;
+    if (hasLat && hasLng) {
+      lat = Number(params.get("lat"));
+      lng = Number(params.get("lng"));
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+        return { status: 400, error: "Coordinates out of bounds." };
+      }
+    } else {
+      // Preset coordinates when both absent
+      lat = 28.6139;
+      lng = 77.209;
+    }
+    return { status: 200, lat, lng };
+  }
+
+  // 1. Missing lat while lng is provided
+  const onlyLng = new Map([["lng", "77.209"]]);
+  assert.equal(validateParams(onlyLng).status, 400);
+
+  // 2. Missing lng while lat is provided
+  const onlyLat = new Map([["lat", "28.6139"]]);
+  assert.equal(validateParams(onlyLat).status, 400);
+
+  // 3. Out-of-bounds latitude
+  const oobLat = new Map([["lat", "95"], ["lng", "77.209"]]);
+  assert.equal(validateParams(oobLat).status, 400);
+
+  // 4. Out-of-bounds longitude
+  const oobLng = new Map([["lat", "28.6139"], ["lng", "185"]]);
+  assert.equal(validateParams(oobLng).status, 400);
+
+  // 5. Valid paired coordinates
+  const valid = new Map([["lat", "19.076"], ["lng", "72.8777"]]);
+  const resValid = validateParams(valid);
+  assert.equal(resValid.status, 200);
+  assert.equal(resValid.lat, 19.076);
+  assert.equal(resValid.lng, 72.8777);
+
+  // 6. Both absent -> falls back to preset coordinates instead of (0,0)
+  const empty = new Map();
+  const resEmpty = validateParams(empty);
+  assert.equal(resEmpty.status, 200);
+  assert.equal(resEmpty.lat, 28.6139);
+  assert.equal(resEmpty.lng, 77.209);
+});

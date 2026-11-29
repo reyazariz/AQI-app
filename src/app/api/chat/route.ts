@@ -1,37 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
-import type { EnvironmentalDataset, HouseholdProfile } from "@/types/aeris";
 import { generateIrisAssistantReply } from "@/lib/services/chat";
-import { readBoundedJson, getClientIp } from "@/lib/utils/api-security";
+import {
+  readBoundedJson,
+  getClientIp,
+  BoundedRateLimiter,
+  validateAndSanitizeEnv,
+  validateAndSanitizeProfile,
+  createManagedStream,
+} from "@/lib/utils/api-security";
 
-// In-memory rate limiting map: ip -> { count, expiresAt }
-// Note: In single-instance Node.js deployments this provides local defense against rapid flooding.
-// For distributed production architectures, replace with Redis or an edge API gateway rate limiter.
-const rateLimitMap = new Map<string, { count: number; expiresAt: number }>();
-const MAX_REQUESTS_PER_MINUTE = 30;
+// Bounded rate limiter: 30 requests per minute per IP, up to 10,000 tracked keys with FIFO pruning
+const chatRateLimiter = new BoundedRateLimiter({
+  windowMs: 60000,
+  maxRequests: 30,
+  maxEntries: 10000,
+});
 const MAX_BODY_BYTES = 128 * 1024; // 128 KB max payload size for assistant requests
-
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const record = rateLimitMap.get(ip);
-
-  if (!record || now > record.expiresAt) {
-    rateLimitMap.set(ip, { count: 1, expiresAt: now + 60000 });
-    return true;
-  }
-
-  if (record.count >= MAX_REQUESTS_PER_MINUTE) {
-    return false;
-  }
-
-  record.count++;
-  return true;
-}
 
 export async function POST(req: NextRequest) {
   try {
-    // 1. IP rate limiting (safe proxy-aware IP extraction)
+    // 1. IP rate limiting (safe proxy-aware IP extraction and bounded storage)
     const ip = getClientIp(req);
-    if (!checkRateLimit(ip)) {
+    const { allowed } = chatRateLimiter.check(ip);
+    if (!allowed) {
       return NextResponse.json(
         { error: "Too many requests. Please wait a minute before querying again." },
         { status: 429 }
@@ -47,7 +38,7 @@ export async function POST(req: NextRequest) {
 
     const { message, env: rawEnv, profile: rawProfile, history: rawHistory, stream } = (body as Record<string, unknown>) ?? {};
 
-    // 3. Strict validation
+    // 3. Strict validation & sanitization
     if (!message || typeof message !== "string" || !message.trim()) {
       return NextResponse.json(
         { error: "Validation error: message must be a non-empty string." },
@@ -62,17 +53,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const env = rawEnv as EnvironmentalDataset;
-    const profile = rawProfile as HouseholdProfile;
-
-    if (!env || typeof env !== "object" || !env.current || (env.current.aqi !== null && typeof env.current.aqi !== "number")) {
+    const env = validateAndSanitizeEnv(rawEnv);
+    if (!env) {
       return NextResponse.json(
         { error: "Validation error: valid environmental telemetry context is required." },
         { status: 400 }
       );
     }
 
-    if (!profile || typeof profile !== "object") {
+    const profile = validateAndSanitizeProfile(rawProfile);
+    if (!profile) {
       return NextResponse.json(
         { error: "Validation error: valid household profile context is required." },
         { status: 400 }
@@ -93,14 +83,14 @@ export async function POST(req: NextRequest) {
         const loc = env.locationName || profile.locationName || "Local Area";
         const aqi = env.current.aqi;
         const systemText = `You are IRIS AI, an intelligent clean-air companion.
-Location: ${loc}, Current AQI: ${aqi} (${env.current.category || "unknown"}), PM2.5: ${env.current.pm25 ?? "N/A"} µg/m³.
+Location: ${loc}, Current AQI: ${aqi ?? "Unavailable"} (${env.current.category || "unknown"}), PM2.5: ${env.current.pm25 ?? "N/A"} µg/m³.
 Provide a concise, direct, and actionable answer under 180 words using markdown.`;
 
         const models = ["gemini-2.0-flash", "gemini-1.5-flash"];
         
         for (const model of models) {
           const ctrl = new AbortController();
-          const timeoutId = setTimeout(() => ctrl.abort(), 10000); // 10s timeout
+          const connectTimeout = setTimeout(() => ctrl.abort(new Error("Initial connection timeout")), 10000);
           try {
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(serverKey)}`;
 
@@ -121,8 +111,11 @@ Provide a concise, direct, and actionable answer under 180 words using markdown.
               }),
             });
 
+            clearTimeout(connectTimeout);
+
             if (upstreamRes.ok && upstreamRes.body) {
-              return new Response(upstreamRes.body, {
+              const managedStream = createManagedStream(upstreamRes.body, ctrl, req.signal, 15000);
+              return new Response(managedStream, {
                 headers: {
                   "Content-Type": "text/event-stream; charset=utf-8",
                   "Cache-Control": "no-cache, no-transform",
@@ -131,9 +124,8 @@ Provide a concise, direct, and actionable answer under 180 words using markdown.
               });
             }
           } catch {
+            clearTimeout(connectTimeout);
             // try next supported model
-          } finally {
-            clearTimeout(timeoutId);
           }
         }
       }
